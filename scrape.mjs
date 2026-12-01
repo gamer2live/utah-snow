@@ -90,12 +90,35 @@ export function parseAlta(html) {
     gates: arr(L.accessGates).map(g => ({ name: g.name, status: g.open ? 'open' : 'closed' }))
   };
 }
+// Vail Resorts pages (Park City) embed the full lift and trail feed in the page HTML.
+export function parseVail(html) {
+  const i = html.indexOf('FR.TerrainStatusFeed');
+  if (i < 0) throw new Error('Vail terrain feed not found');
+  const s = html.indexOf('{', i);
+  let depth = 0, inStr = false, esc = false, e = -1;
+  for (let k = s; k < html.length; k++) {
+    const c = html[k];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) { e = k + 1; break; }
+  }
+  if (e < 0) throw new Error('Vail terrain feed truncated');
+  const F = JSON.parse(html.slice(s, e));
+  const ms = num(String(F.Date || '').replace(/\D+/g, ' '));
+  const areas = arr(F.GroomingAreas).filter(a => !/summer/i.test(a.Name || ''));
+  return {
+    updated: ms ? new Date(ms).toISOString() : null,
+    lifts: arr(F.Lifts).map(l => ({ name: l.Name, status: st(l.Status), hours: l.OpenTime && l.CloseTime ? `${l.OpenTime}–${l.CloseTime}` : l.CloseTime ? `until ${l.CloseTime}` : null, wait: num(l.WaitTimeInMinutes), area: l.Mountain || null })),
+    trails: areas.flatMap(a => arr(a.Trails).map(t => ({ name: t.Name, status: t.IsOpen ? 'open' : 'closed', groomed: !!t.IsGroomed, difficulty: diff(t.Difficulty), area: a.Name })))
+  };
+}
+
 const DETAIL = {
+  pcm: async () => parseVail(await get('https://www.parkcitymountain.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx')),
   brighton: async () => parseReportPal(await get('https://www.brightonresort.com/api/reportpal?resortName=br&useReportPal=true', 'json')),
   snowbird: async () => parseSnowbird(await get('https://api.snowbird.com/api/v1/dor/lift-trail-report?alphabetical=false', 'json')),
   alta: async () => parseAlta(await get('https://www.alta.com/lift-terrain-status'))
 };
-const SOURCE = { brighton: 'brightonresort.com', snowbird: 'snowbird.com', alta: 'alta.com' };
+const SOURCE = { pcm: 'parkcitymountain.com', brighton: 'brightonresort.com', snowbird: 'snowbird.com', alta: 'alta.com' };
 
 // ---------- Run ----------
 async function main() {
