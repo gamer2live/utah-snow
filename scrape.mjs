@@ -105,10 +105,13 @@ export function parseVail(html) {
   const F = JSON.parse(html.slice(s, e));
   const ms = num(String(F.Date || '').replace(/\D+/g, ' '));
   const areas = arr(F.GroomingAreas).filter(a => !/summer/i.test(a.Name || ''));
+  // The raw page stores codes; the site's own script turns them into words.
+  const liftSt = v => typeof v === 'number' ? (['closed', 'open', 'hold', 'scheduled'][v] || 'closed') : st(v);
+  const trailDiff = v => typeof v === 'number' ? ([null, 'easy', 'intermediate', 'advanced', 'expert', 'park'][v] || null) : diff(v);
   return {
     updated: ms ? new Date(ms).toISOString() : null,
-    lifts: arr(F.Lifts).map(l => ({ name: l.Name, status: st(l.Status), hours: l.OpenTime && l.CloseTime ? `${l.OpenTime}–${l.CloseTime}` : l.CloseTime ? `until ${l.CloseTime}` : null, wait: num(l.WaitTimeInMinutes), area: l.Mountain || null })),
-    trails: areas.flatMap(a => arr(a.Trails).map(t => ({ name: t.Name, status: t.IsOpen ? 'open' : 'closed', groomed: !!t.IsGroomed, difficulty: diff(t.Difficulty), area: a.Name })))
+    lifts: arr(F.Lifts).map(l => ({ name: l.Name, status: liftSt(l.Status), hours: l.OpenTime && l.CloseTime ? `${l.OpenTime}–${l.CloseTime}` : l.CloseTime ? `until ${l.CloseTime}` : null, wait: num(l.WaitTimeInMinutes), area: l.Mountain || null })),
+    trails: areas.flatMap(a => arr(a.Trails).map(t => ({ name: t.Name, status: t.IsOpen ? 'open' : 'closed', groomed: !!t.IsGroomed, difficulty: trailDiff(t.Difficulty), area: a.Name })))
   };
 }
 
