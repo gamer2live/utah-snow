@@ -1073,7 +1073,8 @@ function renderSide(sm){
   const counts={open:0,closed:0,hold:0,unknown:0};lifts.forEach(l=>counts[l.state]++);
   const when=t=>new Date(t).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'});
   const suLine=su&&su.lifts?'Ski Utah plan for today: '+su.lifts[0]+' of '+su.lifts[1]+' lifts, '+(su.runs?su.runs[0]+' of '+su.runs[1]+' runs':'')+'.':'';
-  $('mLiftHead').textContent=st&&st.fresh?counts.open+' of '+lifts.length+' lifts open':su&&su.lifts?su.lifts[0]+' of '+su.lifts[1]+' lifts planned':'Lifts ('+lifts.length+')';
+  $('mLiftHead').textContent=st&&st.fresh?counts.open+' of '+(lifts.length-counts.unknown)+' lifts open':su&&su.lifts?su.lifts[0]+' of '+su.lifts[1]+' lifts planned':'Lifts ('+lifts.length+')';
+  lifts.sort((x,y)=>(x.state==='unknown')-(y.state==='unknown'));
   $('mLifts').innerHTML=lifts.map(l=>'<li><span class="ls '+l.state+'"></span><span class="rnm">'+esc(l.name)+'</span><small>'+esc(l.state==='unknown'?'':l.raw)+'</small></li>').join('');
   $('mSub').textContent=r.region+' · '+r.base.toLocaleString()+'–'+r.top.toLocaleString()+' ft · Powder Blend, '+win+' · '+M.osm.trails.length+' run segments, '+M.osm.lifts.length+' lifts mapped';
   $('mNote').textContent=st&&st.fresh?'Live from '+st.source+', checked '+when(st.at)+'. Faded runs on the map are closed. '+suLine
