@@ -859,7 +859,7 @@ function snowRGB(v){if(v<0.05)return null;if(v<=RAMP[0][0])return [...RAMP[0][1]
   for(let i=1;i<RAMP.length;i++)if(v<=RAMP[i][0]){const t=(v-RAMP[i-1][0])/(RAMP[i][0]-RAMP[i-1][0]),a=RAMP[i-1][1],b=RAMP[i][1];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,190];}
   return [...RAMP[RAMP.length-1][1],190];}
 const hex=c=>'#'+c.slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
-const norm=s=>String(s||'').toLowerCase().replace(/\b(the|lift|chair|chairlift|express|quad|triple|double|six|6-pack|high-speed|gondola|tram|run|trail)\b/g,'').replace(/[^a-z0-9]/g,'');
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/\bmtn\.?/g,'mountain').replace(/ninety-?\s*nine\s*90/g,'9990').replace(/\b(the|lift|chair|chairlift|express|quad|triple|double|six|6-pack|high-speed|gondola|tram|run|trail)\b/g,'').replace(/[^a-z0-9]/g,'');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const M={resort:null,map:null,mode:'snow',pitch:true,osm:null,dem:null,fc:null,fcAt:0,status:null,markers:[],lbl:{},loaded:{},badges:{},groups:{},token:0,popup:null,kAll:1};
@@ -875,27 +875,42 @@ async function overpass(q){
   }
   throw new Error('OpenStreetMap servers are busy. Try again in a minute.');
 }
+// Each resort's lifts and runs are the ones inside its own OpenStreetMap ski-area boundary,
+// so neighbours that touch (Brighton/Solitude, Alta/Snowbird, Park City/Deer Valley) don't bleed into each other.
 async function loadOSM(r){
-  const key='utahSnow.osm2.'+r.id,c=store.get(key);
+  const key='utahSnow.osm3.'+r.id,c=store.get(key);
   if(c&&Date.now()-c.at<7*864e5)return c.data;
-  const j=await overpass('[out:json][timeout:45];nwr["landuse"="winter_sports"](around:7000,'+r.lat+','+r.lon+');out tags bb;(way["piste:type"="downhill"](around:5500,'+r.lat+','+r.lon+');relation["piste:type"="downhill"](around:5500,'+r.lat+','+r.lon+');way["aerialway"](around:5500,'+r.lat+','+r.lon+'););out geom;');
-  const names=NAME_KEY[r.id]||[r.name.toLowerCase()];
-  let best=null,bd=1e9;
-  for(const e of j.elements||[]){const t=e.tags||{};if(t.landuse!=='winter_sports'||!e.bounds)continue;const b=e.bounds,nm=(t.name||'').toLowerCase();
-    const cx=(b.minlon+b.maxlon)/2,cy=(b.minlat+b.maxlat)/2,d=Math.hypot(cx-r.lon,cy-r.lat)-(names.some(n=>nm.includes(n))?1:0);
-    if(d<bd){bd=d;best=b;}}
-  let bb=best?[best.minlon,best.minlat,best.maxlon,best.maxlat]:[r.lon-0.035,r.lat-0.03,r.lon+0.035,r.lat+0.03];
-  const pad=0.15,dx=(bb[2]-bb[0])*pad,dy=(bb[3]-bb[1])*pad;bb=[bb[0]-dx,bb[1]-dy,bb[2]+dx,bb[3]+dy];
-  const inside=g=>g.some(([x,y])=>x>=bb[0]&&x<=bb[2]&&y>=bb[1]&&y<=bb[3]);
+  const keys=NAME_KEY[r.id]||[r.name.toLowerCase()];
+  const lu=await overpass('[out:json][timeout:60];nwr["landuse"="winter_sports"](around:9000,'+r.lat+','+r.lon+');out geom;');
+  const polys=[];
+  for(const e of lu.elements||[]){const t=e.tags||{};if(t.landuse!=='winter_sports')continue;
+    const rings=(e.type==='way'?[e.geometry||[]]:(e.members||[]).filter(m=>m.geometry&&m.type==='way').map(m=>m.geometry)).filter(g=>g.length>2);if(!rings.length)continue;
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const segs=[];
+    for(const g of rings)for(let i=0;i<g.length;i++){const p=g[i];x0=Math.min(x0,p.lon);x1=Math.max(x1,p.lon);y0=Math.min(y0,p.lat);y1=Math.max(y1,p.lat);if(i)segs.push([g[i-1].lon,g[i-1].lat,p.lon,p.lat]);}
+    polys.push({name:(t.name||'').toLowerCase(),bb:[x0,y0,x1,y1],segs,area:(x1-x0)*(y1-y0)});}
+  let ours=polys.filter(p=>keys.some(k=>p.name.includes(k)));
+  if(!ours.length){let best=null,bd=1e9;for(const p of polys){const d=Math.hypot((p.bb[0]+p.bb[2])/2-r.lon,(p.bb[1]+p.bb[3])/2-r.lat);if(d<bd){bd=d;best=p;}}ours=best&&bd<0.05?[best]:[];}
+  let bb=ours.length?[Math.min(...ours.map(p=>p.bb[0])),Math.min(...ours.map(p=>p.bb[1])),Math.max(...ours.map(p=>p.bb[2])),Math.max(...ours.map(p=>p.bb[3]))]:[r.lon-0.035,r.lat-0.03,r.lon+0.035,r.lat+0.03];
+  const dx=(bb[2]-bb[0])*0.08,dy=(bb[3]-bb[1])*0.08;bb=[bb[0]-dx,bb[1]-dy,bb[2]+dx,bb[3]+dy];
+  const box=bb[1]+','+bb[0]+','+bb[3]+','+bb[2];
+  const j=await overpass('[out:json][timeout:60];(way["piste:type"="downhill"]('+box+');relation["piste:type"="downhill"]('+box+');way["aerialway"]('+box+'););out geom;');
+  const inPoly=(p,x,y)=>{if(x<p.bb[0]||x>p.bb[2]||y<p.bb[1]||y>p.bb[3])return false;let c=false;for(const s of p.segs)if((s[1]>y)!==(s[3]>y)&&x<(s[2]-s[0])*(y-s[1])/(s[3]-s[1])+s[0])c=!c;return c;};
+  const kx=Math.cos(r.lat*DEG);
+  const distKm=(p,x,y)=>{let d=1e9;for(const s of p.segs){const ax=(s[0]-x)*kx,ay=s[1]-y,vx=(s[2]-s[0])*kx,vy=s[3]-s[1],L=vx*vx+vy*vy;let t=L?-(ax*vx+ay*vy)/L:0;t=Math.max(0,Math.min(1,t));d=Math.min(d,Math.hypot(ax+vx*t,ay+vy*t));}return d*111;};
+  const oursSet=new Set(ours);
+  // A line belongs to the ski area holding most of its points; if none holds any, to the nearest one within 1.5 km.
+  const owner=g=>{const step=Math.max(1,Math.floor(g.length/8)),pts=[];for(let i=0;i<g.length;i+=step)pts.push(g[i]);pts.push(g[g.length-1]);
+    let best=null,bc=0;for(const p of polys){let n=0;for(const q of pts)if(inPoly(p,q.lon,q.lat))n++;if(n>bc||(n===bc&&n>0&&best&&p.area<best.area)){bc=n;best=p;}}
+    if(best)return best;let nd=1e9;for(const p of polys)for(const q of [pts[0],pts[pts.length-1]]){const d=distKm(p,q.lon,q.lat);if(d<nd){nd=d;best=p;}}return nd<1.5?best:null;};
+  const mine=g=>!ours.length||oursSet.has(owner(g));
   const trails=[],lifts=[];
   const line=g=>g&&g.length>1?g.map(p=>[+p.lon.toFixed(5),+p.lat.toFixed(5)]):null;
   for(const e of j.elements||[]){
     const t=e.tags||{};
-    if(t.landuse)continue;
-    if(t.aerialway){if(['pylon','station','goods','zip_line'].includes(t.aerialway))continue;const g=line(e.geometry);if(g&&inside(g))lifts.push({name:t.name||'Unnamed lift',type:t.aerialway,g});continue;}
+    if(t.aerialway){if(['pylon','station','goods','zip_line'].includes(t.aerialway))continue;if(e.geometry&&e.geometry.length>1&&mine(e.geometry))lifts.push({name:t.name||'Unnamed lift',type:t.aerialway,g:line(e.geometry)});continue;}
     const d=t['piste:difficulty']||'unknown',nm=t.name||t['piste:name']||'';
-    if(e.type==='way'){const g=line(e.geometry);if(g&&t.area!=='yes'&&inside(g))trails.push({name:nm,d,g,glade:/glade|tree/i.test(t['piste:grooming']||'')});}
-    else if(e.members)for(const mb of e.members){const g=line(mb.geometry);if(g&&mb.type==='way'&&inside(g))trails.push({name:nm,d,g,glade:false});}
+    if(e.type==='way'){if(e.geometry&&e.geometry.length>1&&t.area!=='yes'&&mine(e.geometry))trails.push({name:nm,d,g:line(e.geometry),glade:/glade|tree/i.test(t['piste:grooming']||'')});}
+    else if(e.members)for(const mb of e.members){if(mb.type==='way'&&mb.geometry&&mb.geometry.length>1&&mine(mb.geometry))trails.push({name:nm,d,g:line(mb.geometry),glade:false});}
   }
   const data={bb,trails,lifts};store.set(key,{at:Date.now(),data});return data;
 }
@@ -931,11 +946,16 @@ function statusFor(r){
   const det=d.detail,out={lifts:new Map(),trails:new Map(),at:null,su:d.skiutah||null,source:det&&det.source,has:!!det};
   if(det){out.at=Date.parse(det.fetched)||null;
     for(const l of det.lifts||[])out.lifts.set(norm(l.name),{name:l.name,status:l.status,wait:l.wait,hours:l.hours});
-    for(const t of det.trails||[]){const k=norm(t.name);if(k&&!out.trails.has(k))out.trails.set(k,{open:t.status==='open',groomed:!!t.groomed});}}
+    for(const t of det.trails||[]){const k=norm(t.name);if(k&&!out.trails.has(k))out.trails.set(k,{open:t.status==='open',groomed:!!t.groomed,difficulty:t.difficulty||null});}}
   out.fresh=!!(out.at&&Date.now()-out.at<90*60e3&&!(det&&det.stale));
   return out;
 }
-const findStatus=(map,name)=>{if(!map||!name)return null;const n=norm(name);if(!n)return null;if(map.has(n))return map.get(n);for(const [k,v] of map)if(k.length>3&&(k.includes(n)||n.includes(k)))return v;return null;};
+function editDist(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[b.length];}
+// Match a map name to the resort's list: exact, then one containing the other, then a near spelling (OpenStreetMap has typos).
+const findStatus=(map,name)=>{if(!map||!name)return null;const n=norm(name);if(!n)return null;if(map.has(n))return map.get(n);
+  for(const [k,v] of map)if(k.length>3&&(k.includes(n)||n.includes(k)))return v;
+  if(n.length>=6){let best=null,bd=9;for(const [k,v] of map){const d=editDist(n,k);if(d<bd){bd=d;best=v;}}if(bd<=(n.length>=9?2:1))return best;}
+  return null;};
 
 // ---------- Snow on the mountain ----------
 function summarize(fc){
@@ -1022,8 +1042,8 @@ function setLayers(sm,ver){
   const c=M.dem.corners;
   map.addSource('snow',{type:'raster',tiles:['snowov://{z}/{x}/{y}?v='+ver],tileSize:256,minzoom:8,maxzoom:16,bounds:[c[0][0],c[2][1],c[1][0],c[0][1]]});
   map.addLayer({id:'snow-l',type:'raster',source:'snow',paint:{'raster-opacity':M.mode==='snow'?0.62:0,'raster-fade-duration':0}},map.getLayer('above-snow')?'above-snow':undefined);
-  const tf=o.trails.map((t,i)=>{const ts=trailSnow(sm,t),ss=st&&st.fresh?findStatus(st.trails,t.name):null,dc=(DIFF[t.d]||['#7a8694','Unrated'])[0],cc=colorFor(ts?ts.snow:0);
-    return {type:'Feature',id:i,geometry:{type:'LineString',coordinates:t.g},properties:{name:t.name||'Unnamed run',d:t.d,dc,sc:cc?hex(cc):'#9aa7b5',snow:ts?ts.snow:0,wind:ts?ts.wind:1,open:ss?(ss.open?1:0):-1,groomed:ss&&ss.groomed?1:0}};});
+  const tf=o.trails.map((t,i)=>{const ts=trailSnow(sm,t),so=st?findStatus(st.trails,t.name):null,ss=st&&st.fresh?so:null,d=so&&DIFF[so.difficulty]?so.difficulty:t.d,dc=(DIFF[d]||['#7a8694','Unrated'])[0],cc=colorFor(ts?ts.snow:0);
+    return {type:'Feature',id:i,geometry:{type:'LineString',coordinates:t.g},properties:{name:t.name||'Unnamed run',d,dc,sc:cc?hex(cc):'#9aa7b5',snow:ts?ts.snow:0,wind:ts?ts.wind:1,open:ss?(ss.open?1:0):-1,groomed:ss&&ss.groomed?1:0}};});
   const lf=o.lifts.map(l=>{const ss=findStatus(st&&st.lifts,l.name);const s=ss?ss.status.toLowerCase():'';
     const state=!ss||!st.fresh?'unknown':s==='open'?'open':s==='hold'||s==='scheduled'?'hold':'closed';
     return {type:'Feature',geometry:{type:'LineString',coordinates:l.g},properties:{name:l.name,state,raw:ss?ss.status:'',lc:{open:'#16a34a',hold:'#f59e0b',closed:'#dc2626',unknown:'#1b2330'}[state]}};});
