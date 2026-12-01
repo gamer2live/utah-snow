@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Utah Snow Forecast</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<style>
+/* VOICE: a morning snow report — crisp, glanceable, honest about model spread.
+   IDEA: the resort snow-stake board, every resort lined up against the same ruler.
+   PICTURE: range bars per resort — consensus fill, three model markers, the spread visible at a glance.
+   COLOUR and TYPE: snow white + deep slate ink, glacier blue for snow, red-rock for powder alerts; Barlow Condensed figures, Barlow body.
+   LAYOUT: title + key figures, big ranked chart, powder calendar grid, then the selected resort day by day. */
+:root{color-scheme:dark;
+--bg:#000000;--card:#111418;--ink:light-dark(#0f1d2b,#e8f0f8);--mute:light-dark(#5b6b7c,#93a6ba);
+--line:#2a3038;--snow:light-dark(#bcd8f6,#2f6199);--snow2:light-dark(#1e6fd9,#5aa2f5);--rock:light-dark(#c4492d,#f07a5c);
+--gfs:light-dark(#1658c4,#6aa8ff);--ec:light-dark(#c4492d,#f07a5c);--gem:light-dark(#6a4bc4,#b39cff);--hrrr:light-dark(#0e7f86,#4fc7cf);--icon:light-dark(#8a6a12,#d9b44a);--nbm:light-dark(#0f1d2b,#e8f0f8)}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2,.fig-n{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px);font-weight:700}
+h2{font-size:28px;font-weight:600;margin-bottom:6px}
+.sub{color:var(--mute);margin:6px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
+.finding{font-size:20px;margin:14px 0 0;max-width:62ch}
+.finding b{color:var(--snow2)}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,.row:focus-visible,.hc:focus-visible{outline:3px solid var(--snow2);outline-offset:2px}
+.primary{background:var(--snow2);border-color:var(--snow2);color:#fff;font-weight:600}
+.primary[disabled]{opacity:.6;cursor:wait}
+.status{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.err{background:light-dark(#fdecea,#3a1a14);color:var(--ink);border:1px solid var(--rock);border-radius:10px;padding:10px 14px;margin-top:14px;display:none}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:22px}
+.kf{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kf .l{font-size:14px;color:var(--mute)}
+.fig-n{font-size:40px;font-weight:700;white-space:nowrap}
+.kf .s{font-size:14px;color:var(--mute)}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:26px 0 14px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+label.ctl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-bottom:10px}
+.mk{width:12px;height:12px;display:inline-block;border:2px solid var(--card);flex:none}
+.mk.gfs{background:var(--gfs);border-radius:50%}.mk.ec{background:var(--ec);transform:rotate(45deg) scale(.85)}.mk.gem{background:var(--gem);border-radius:2px}
+.mk.nbm{background:var(--card);border:3px solid var(--nbm);border-radius:50%}.mk.hrrr{background:var(--hrrr);border-radius:50%}.mk.icon{background:var(--icon);border-radius:2px}.mk.blend{background:var(--snow2);border-radius:3px;width:16px}
+.cw{font-size:12px;font-weight:600;color:var(--snow2);border:1px solid var(--snow2);border-radius:6px;padding:0 4px;vertical-align:1px}
+.kf.hero{border-color:var(--snow2);box-shadow:inset 0 0 0 1px var(--snow2)}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);min-height:44px;cursor:pointer}.chk input{width:20px;height:20px;accent-color:var(--snow2)}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0 22px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative}
+.step b{display:block;font:600 19px "Barlow Condensed",sans-serif;margin-bottom:4px}
+.step p{margin:0;font-size:14.5px;color:var(--mute)}
+.step .n{font:700 30px "Barlow Condensed",sans-serif;color:var(--snow2);line-height:1}
+.wt{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px}
+.wt th,.wt td{padding:8px 10px;text-align:left;font-size:14.5px;border-bottom:1px solid var(--line);white-space:nowrap}
+.wt th{color:var(--mute);font-weight:500}.wt tr:last-child td{border-bottom:0}
+.wbar{display:inline-block;width:46px;height:8px;background:var(--line);border-radius:4px;margin-right:8px;vertical-align:1px;overflow:hidden}.wbar i{display:block;height:100%;background:var(--snow2)}
+.slrc{display:flex;gap:4px;align-items:flex-end;height:110px;margin-top:8px}
+.slrc div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;color:var(--mute)}
+.slrc i{display:block;width:100%;background:var(--snow);border-radius:4px 4px 0 0}
+@media(max-width:900px){.flow{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+.swatch{width:22px;height:10px;background:var(--snow);border-radius:3px;display:inline-block}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 6px}
+.row{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) 150px;gap:12px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer}
+.row:hover{background:#1a1f26}
+.row.sel{background:#16263a}
+.rn{font-weight:600;line-height:1.2}.rn small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.track{position:relative;height:30px}
+.track .grid{position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 100%);background-size:var(--tick,25%) 100%;opacity:.7}
+.fill{position:absolute;left:0;top:7px;height:16px;background:var(--snow);border-radius:0 6px 6px 0}
+.rng{position:absolute;top:14px;height:2px;background:var(--ink);opacity:.45}
+.track .mk{position:absolute;top:9px;margin-left:-6px}
+.rv{text-align:right}
+.rv .fig-n{font-size:28px}
+.rv .fig-n.alert{color:var(--rock)}
+.rv small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
+.axis{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) 150px;gap:12px;padding:0 10px;font-size:13px;color:var(--mute)}
+.axis .ticks{position:relative;height:18px}
+.axis .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.region{font-size:13px;color:var(--mute);padding:10px 10px 2px;font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+.heat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px}
+.heat th{font-size:13px;color:var(--mute);font-weight:500;padding:6px 4px;text-align:center;white-space:nowrap}
+.heat th:first-child{text-align:left;padding-left:10px}
+.heat td{padding:2px}
+.heat td:first-child{font-weight:600;white-space:nowrap;padding:0 12px 0 10px;font-size:15px}
+.hc{display:block;width:100%;min-width:52px;min-height:44px;border:0;border-radius:8px;font:600 17px "Barlow Condensed",sans-serif;padding:0;color:var(--ink)}
+.hc.na{color:var(--mute);font-weight:400}
+.detail{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.tot .kf .fig-n{font-size:34px}
+.days{display:grid;grid-template-columns:repeat(var(--n,10),minmax(64px,1fr));gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.day{display:flex;flex-direction:column;align-items:center;gap:6px}
+.day .dl{font-size:14px;font-weight:600}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;width:100%;justify-content:center;border-bottom:1px solid var(--line)}
+.bars i{display:block;width:12px;border-radius:3px 3px 0 0;min-height:1px}
+.bars i.gfs{background:var(--gfs)}.bars i.ec{background:var(--ec)}.bars i.gem{background:var(--gem)}.bars i.nbm{background:var(--nbm)}.bars i{width:8px}.bars i.blend{background:var(--snow2);width:16px}
+.day .dv{font:600 18px "Barlow Condensed",sans-serif;white-space:nowrap}
+.day .dt{font-size:13px;color:var(--mute);white-space:nowrap}
+.note{font-size:14px;color:var(--mute);max-width:75ch}
+.note a{color:var(--snow2)}
+footer{border-top:1px solid var(--line)}
+.load{padding:40px;text-align:center;color:var(--mute)}
+@media(max-width:600px){
+ .row,.axis{grid-template-columns:minmax(0,1fr) 78px;gap:4px 10px}
+ .row .track{grid-column:1/-1;grid-row:2}
+ .axis .sp{display:none}.axis .ticks{grid-column:1/-1}
+ .rv .fig-n{font-size:24px}
+ .rv small{white-space:normal}
+ .row,.axis{grid-template-columns:minmax(0,1fr) 120px}
+}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+.mapcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
+.map{position:relative;aspect-ratio:1.6/1;min-height:220px}
+.map>svg,.map>canvas{position:absolute;inset:0;width:100%;height:100%}
+.map .land path{fill:#1f252d}
+.map .lines .b{fill:none;stroke:#000000;stroke-width:.8}
+.map .lines .o{fill:none;stroke:var(--mute);stroke-width:1}
+.map .lines .ut{fill:none;stroke:var(--ink);stroke-width:2}
+.map .lines circle{fill:#fff;stroke:#0f1d2b;stroke-width:1.5}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:7px 10px;border-radius:8px;white-space:nowrap;display:none;z-index:2}
+.maptime{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 10px}
+.days-seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;flex:1 1 300px}
+.days-seg button{flex:none;padding:0 12px}
+.days-seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600;border-color:var(--ink)}
+.mapmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:20px}
+.guide{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.guide h3{font:600 20px "Barlow Condensed",sans-serif;margin:0 0 10px}
+.ramp{margin-bottom:16px}
+.ramp .rt{font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.ramp .rt span{font-weight:400;color:var(--mute);font-size:13px}
+.ramp .bar{height:14px;border-radius:4px;margin:5px 0 3px}
+.ramp .tk{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute)}
+.guide ul{margin:6px 0 0;padding-left:18px;font-size:14.5px;color:var(--mute)}
+.guide li{margin-bottom:6px}
+.guide li b{color:var(--ink);font-weight:600}
+@media(max-width:900px){.mapwrap{grid-template-columns:minmax(0,1fr)}}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:10px max(5vw,16px);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:transparent;font-weight:600;color:var(--mute);border-radius:10px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.mtnbtn{display:inline-block;min-height:30px;font-size:12.5px;padding:0 9px;margin-top:5px;border-radius:7px;background:transparent;color:var(--snow2);border:1px solid var(--line);font-weight:600}
+.mhead{display:flex;flex-wrap:wrap;gap:14px 24px;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+.mctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mctl .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.mtnwrap{position:relative;padding:0;overflow:hidden}
+#mtn{height:clamp(420px,70vh,780px);width:100%}
+.mside{display:grid;gap:12px;align-content:start}
+.mside .guide h3{margin-bottom:6px}
+.eb{display:grid;grid-template-columns:92px minmax(0,1fr) 48px;gap:8px;align-items:center;margin:7px 0;font-size:14.5px}
+.eb small{display:block;color:var(--mute);font-size:12px}
+.ebt{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.ebt i{display:block;height:100%;background:linear-gradient(90deg,#94bdf2,#4a86de 60%,#6a3db5)}
+.eb b{text-align:right;font:600 20px "Barlow Condensed",sans-serif}
+.windbox{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;font-size:14.5px;color:var(--mute)}.windbox b{color:var(--ink)}
+.rose{width:84px;height:84px;color:var(--ink)}
+.mlist{list-style:none;margin:0;padding:0;max-height:270px;overflow:auto}
+.mlist li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.mlist li:last-child{border-bottom:0}
+.rnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlist em{font-style:normal;font-size:12px;color:var(--snow2);margin-left:4px}
+.mlist b{font:600 18px "Barlow Condensed",sans-serif}.mlist small{color:var(--mute);white-space:nowrap}
+.dd{width:11px;height:11px;border-radius:2px;flex:none;box-shadow:0 0 0 1px #ffffff55}
+.ls{width:10px;height:10px;border-radius:50%;flex:none}.ls.open{background:#16a34a}.ls.hold{background:#f59e0b}.ls.closed{background:#dc2626}.ls.unknown{background:#5b6472}
+.liftlbl{font:600 11.5px Barlow,sans-serif;background:rgba(15,29,43,.86);color:#fff;padding:2px 7px;border-radius:5px;white-space:nowrap;pointer-events:none;border-left:3px solid #5b6472}
+.liftlbl.open{border-left-color:#16a34a}.liftlbl.hold{border-left-color:#f59e0b}.liftlbl.closed{border-left-color:#dc2626}
+.mpop .maplibregl-popup-content{background:#0f1d2b;color:#fff;font:14px/1.4 Barlow,sans-serif;border-radius:8px;padding:8px 11px}
+.mpop .maplibregl-popup-tip{border-top-color:#0f1d2b;border-bottom-color:#0f1d2b}
+.mleg{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-end;margin-top:12px;font-size:14px;color:var(--mute)}
+.mleg .ramp{min-width:230px;margin:0}
+.tl{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px;box-shadow:0 0 0 1px #ffffff55}
+.maplibregl-ctrl-attrib{font-size:11px}
+.ops{display:block;font-size:12px;color:var(--mute);margin-top:2px}.ops.on{color:#4ade80}
+.rh{font:600 20px "Barlow Condensed",sans-serif;margin:0 0 8px}
+.mini{display:flex;align-items:flex-end;gap:3px;height:26px;margin-top:4px}.mini i{flex:1;background:var(--snow2);border-radius:2px 2px 0 0;min-height:2px}
+.rbadge{display:flex;align-items:center;gap:6px;min-height:34px;padding:3px 10px 3px 4px;border-radius:18px;border:2px solid #fff;background:rgba(10,16,24,.9);color:#fff;font:600 13px Barlow,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.rbadge i{width:24px;height:24px;border-radius:50%;flex:none}.rbadge b{font:700 17px "Barlow Condensed",sans-serif}
+.rbadge span{font-weight:500;opacity:.9}.rbadge.cur{border-color:#5aa2f5;box-shadow:0 0 0 3px #5aa2f566}
+.rbadge:hover{transform:translateY(-2px)}
+.rbadge .more{font-style:normal;font:700 12px Barlow,sans-serif;background:#5aa2f5;color:#04101c;border-radius:10px;padding:2px 7px;margin-left:2px}
+.rgroup{background:rgba(10,16,24,.92);border:2px solid #fff;border-radius:12px;padding:6px 6px 4px;box-shadow:0 4px 14px rgba(0,0,0,.4);min-width:170px}
+.rgt{font:600 11.5px Barlow,sans-serif;color:#9fb3c8;padding:0 6px 3px;text-transform:none}
+.rgroup button{display:flex;align-items:center;gap:7px;width:100%;min-height:30px;border:0;background:transparent;color:#fff;padding:2px 6px;border-radius:7px;font:500 13.5px Barlow,sans-serif;cursor:pointer}
+.rgroup button:hover{background:#ffffff1f}.rgroup i{width:14px;height:14px;border-radius:50%;flex:none}.rgroup span{flex:1;text-align:left}.rgroup b{font:700 16px "Barlow Condensed",sans-serif}
+.alink{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:4px 0;min-height:44px;border-radius:8px}
+.alink:hover{background:#1a1f26}
+#mAll li{padding:0}
+@media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}#mtn{height:clamp(380px,62vh,560px)}}
+@media(prefers-reduced-motion:no-preference){.fill{transition:width .5s ease}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="top">
+    <div>
+      <h1>Utah Snow Forecast</h1>
+      <p class="sub">14 resorts · Powder Blend of 6 models, tuned for Utah · Refreshes every time you open it</p>
+    </div>
+    <button class="primary" id="refresh">Refresh now</button>
+  </div>
+  <p class="finding" id="finding">Pulling the latest model runs…</p>
+  <div class="status" id="status"></div>
+  <div class="err" id="err"></div>
+  <div class="figs" id="figs"></div>
+</header>
+<nav class="tabs" id="tabs" role="tablist"><button data-tab="forecast" aria-selected="true" role="tab">Forecast</button><button data-tab="mountain" aria-selected="false" role="tab">Mountain view</button></nav>
+<div id="tab-forecast">
+<main class="band">
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Forecast window" id="win">
+      <button data-w="24">Next 24h</button><button data-w="72">3 days</button><button data-w="120">5 days</button><button data-w="240">10 days</button>
+    </div>
+    <label class="ctl">Elevation
+      <select id="elev"><option value="base">Base</option><option value="mid">Mid-mountain</option><option value="top">Summit</option></select>
+    </label>
+    <label class="ctl">Snow method
+      <select id="method"><option value="blend">Powder Blend (smart ratio)</option><option value="fixed">Fixed 12:1 ratio</option><option value="raw">Raw model snow</option></select>
+    </label>
+    <label class="chk"><input type="checkbox" id="bias"> Cottonwood bias fix (+30%)</label>
+    <label class="ctl">Sort
+      <select id="sort"><option value="snow">Most snow</option><option value="region">By region</option></select>
+    </label>
+  </div>
+
+  <h2 id="chartTitle">Snow totals by resort</h2>
+  <div class="legend">
+    <span class="chip"><span class="swatch" style="background:var(--snow)"></span>Powder Blend</span>
+    <span class="chip"><span class="mk nbm"></span>NWS National Blend</span>
+    <span class="chip"><span class="mk gfs"></span>GFS (US)</span>
+    <span class="chip"><span class="mk ec"></span>ECMWF (European)</span>
+    <span class="chip"><span class="mk gem"></span>GEM (Canadian)</span>
+    <span class="chip">Line = spread across all 6 models</span>
+    <span class="chip">* lifts planned (Ski Utah); otherwise live</span>
+  </div>
+  <div class="chart" id="chart"><div class="load">Loading forecast…</div></div>
+</main>
+
+<section class="band" style="padding-top:0" id="usmap">
+  <h2 id="mapTitle">Snow and rain across the US</h2>
+  <p class="sub" id="mapFinding" style="margin:0">Loading the national forecast…</p>
+  <div class="maptime">
+    <div class="seg" role="group" aria-label="Map model" id="mapModel">
+      <button data-m="gfs_seamless">GFS</button><button data-m="ecmwf_ifs025">ECMWF</button><button data-m="gem_seamless">GEM</button>
+    </div>
+    <button id="play" aria-label="Play day by day">▶ Play days</button>
+    <div class="days-seg" id="mapDays" role="group" aria-label="Map time period"></div>
+  </div>
+  <div class="mapwrap">
+    <div class="mapcard"><div class="map" id="map">
+      <svg class="land" id="mLand"></svg><canvas id="mCanvas"></canvas><svg class="lines" id="mLines"></svg>
+      <div class="tip" id="mTip"></div><div class="mapmsg" id="mMsg">Loading map…</div>
+    </div></div>
+    <aside class="guide" aria-label="How to read the map">
+      <h3>Map key</h3>
+      <div id="ramps"></div>
+      <ul>
+        <li><b>Blue to purple</b> is snow, measured in inches of snowfall.</li>
+        <li><b>Green to yellow</b> is rain, in inches of water.</li>
+        <li><b>Pink</b> is a mix: sleet, freezing rain, or rain changing to snow.</li>
+        <li><b>White dots</b> are the Utah resorts. Hover or tap the map for exact amounts.</li>
+        <li>Each model sees storms differently. Flip between GFS, ECMWF and GEM to see how sure the forecast is.</li>
+      </ul>
+    </aside>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>Powder calendar</h2>
+  <p class="sub" style="margin:0 0 12px">Daily snowfall from the Powder Blend, in inches. Red means 6″ or more. Tap a day to see it below.</p>
+  <div class="heat scroll" id="heat"></div>
+</section>
+
+<section class="band" style="padding-top:0" id="detailSec">
+  <div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between"><h2 id="dTitle">Resort detail</h2><button class="primary" id="dMtn" data-mtn="alta">Open in Mountain view</button></div>
+  <p class="sub" id="dSub" style="margin:0 0 14px"></p>
+  <h3 class="rh">Today’s snow report</h3>
+  <div class="tot" id="dRep" style="margin-bottom:6px"></div>
+  <p class="note" id="dRepNote" style="margin:0 0 18px"></p>
+  <h3 class="rh">Forecast</h3>
+  <div class="detail">
+    <div class="tot" id="dTot"></div>
+    <div class="scroll"><div class="days" id="dDays"></div></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0" id="method-sec">
+  <h2>How the Powder Blend works</h2>
+  <p class="sub" style="margin:0;max-width:70ch">Most apps take one model's snowfall and stop. The Powder Blend rebuilds snowfall from each model's liquid precipitation, using methods from University of Utah snow research, then weights the models by how far ahead you're looking.</p>
+  <div class="flow">
+    <div class="step"><span class="n">1</span><b>Six models</b><p>HRRR, NWS National Blend, ECMWF, GFS, GEM and ICON, each at the resort's elevation.</p></div>
+    <div class="step"><span class="n">2</span><b>Fix the dry bias</b><p>Models under-forecast precipitation in Little Cottonwood by about 30%. The optional fix adds it back at the four Cottonwood resorts.</p></div>
+    <div class="step"><span class="n">3</span><b>Rain or snow</b><p>Each hour, the model's freezing level is compared with the resort's elevation to split rain from snow.</p></div>
+    <div class="step"><span class="n">4</span><b>Smart snow ratio</b><p>Fluffiness comes from temperature near ridge-top, lowered for strong wind and for heavy, compacting storms.</p></div>
+    <div class="step"><span class="n">5</span><b>Weighted blend</b><p>High-resolution HRRR leads the first day; ECMWF and the National Blend carry more weight further out.</p></div>
+  </div>
+  <div class="mapwrap" style="grid-template-columns:minmax(0,1fr) 320px">
+    <div>
+      <h3 style="font:600 20px 'Barlow Condensed',sans-serif;margin:0 0 8px">Model weights by lead time</h3>
+      <div class="wt scroll"><table id="weights"></table></div>
+    </div>
+    <div class="guide">
+      <h3>Snow ratio vs ridge-top temperature</h3>
+      <div class="slrc" id="slrc"></div>
+      <p class="note" style="margin:8px 0 0">Snow is densest near freezing and lightest around 5°F (−15°C), where big dendrite flakes grow. Wind and heavy snowfall pack it down.</p>
+    </div>
+  </div>
+</section>
+
+</div>
+<div id="tab-mountain" hidden>
+<section class="band">
+  <div class="mhead">
+    <div><h2 id="mTitle" style="font-size:clamp(32px,4.5vw,48px)">Every Utah resort</h2><p class="sub" id="mSub">Real terrain, runs and lifts, with the forecast painted on.</p></div>
+    <div class="mctl">
+      <label class="ctl">Resort <select id="mResort"></select></label>
+      <div class="seg" id="mWin" role="group" aria-label="Forecast window"><button data-w="24">24h</button><button data-w="72">3 days</button><button data-w="120">5 days</button><button data-w="240">10 days</button></div>
+      <div class="seg" id="mMode" role="group" aria-label="Map layer"><button data-mode="snow">Forecast snow</button><button data-mode="trails">Trail map</button></div>
+      <button id="m3d">Flat view</button>
+      <button id="mBack">All of Utah</button>
+    </div>
+  </div>
+  <div class="mgrid">
+    <div>
+      <div class="mapcard mtnwrap"><div id="mtn"></div><div class="mapmsg" id="mtnMsg" style="background:rgba(0,0,0,.55);color:#fff">Loading…</div></div>
+      <div class="mleg">
+        <div id="legSnow" class="ramp"><div class="rt">Forecast new snow<span>inches</span></div><div class="bar" style="background:linear-gradient(90deg,#d6e6fb 0%,#94bdf2 20%,#4a86de 40%,#2149b0 60%,#6a3db5 80%,#c03aa8 100%)"></div><div class="tk"><span>0.1</span><span>1</span><span>3</span><span>6</span><span>12</span><span>24+</span></div></div>
+        <div><span class="tl" style="background:#2f9e44;height:10px;width:14px"></span>Rain on terrain</div>
+        <div><span class="tl" style="background:#2e9e4f"></span>Easier</div>
+        <div><span class="tl" style="background:#1d63d8"></span>More difficult</div>
+        <div><span class="tl" style="background:#111"></span>Most difficult / expert</div>
+        <div><span class="tl" style="background:#e0762b"></span>Off-piste</div>
+        <div><span class="ls open" style="display:inline-block"></span> Lift open <span class="ls hold" style="display:inline-block;margin-left:8px"></span> Hold <span class="ls closed" style="display:inline-block;margin-left:8px"></span> Closed <span class="ls unknown" style="display:inline-block;margin-left:8px"></span> No live status</div>
+      </div>
+      <p class="note" style="margin-top:12px">In <b>Forecast snow</b> mode the terrain is shaded by forecast new snow, so you can see which slopes and elevations get the most; <b>Trail map</b> mode shows the bare terrain. Runs always keep their difficulty colors. Hover or tap a run or lift for details. Drag to pan, right-drag (or two fingers) to tilt and rotate.</p>
+    </div>
+    <aside class="mside">
+      <div class="guide" id="mAllBox"><h3>Every resort, most snow first</h3><ol class="mlist" id="mAll" style="max-height:none"></ol></div>
+      <div class="guide rs"><h3>Snow by elevation</h3><div id="mBands"></div></div>
+      <div class="guide rs"><h3>Where the wind puts it</h3><div class="windbox" id="mWind"></div></div>
+      <div class="guide rs"><h3>Deepest runs</h3><ol class="mlist" id="mRuns"></ol></div>
+      <div class="guide rs"><h3 id="mLiftHead">Lifts</h3><ul class="mlist" id="mLifts"></ul><p class="note" id="mNote" style="margin:8px 0 0"></p></div>
+    </aside>
+  </div>
+  <p class="note" style="margin-top:18px">How the snow is placed: the Powder Blend is run at five elevations from base to summit, which sets the rain/snow line and how much falls at each height. Each patch of terrain (about 10–40 m) then gets that amount, raised on slopes facing away from the storm wind, where snow drifts in, and lowered on exposed windward slopes, by up to about a third in strong wind. This drifting is an estimate of a well-known pattern, not a measured forecast. Run and lift lines come from OpenStreetMap volunteers and may be incomplete or slightly out of date.</p>
+</section>
+</div>
+
+<footer class="band">
+  <p class="note">Forecast data from <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), which serves NOAA HRRR, GFS and National Blend of Models, ECMWF, Environment Canada GEM and DWD ICON. The Cottonwood correction comes from University of Utah verification at Alta–Collins (2019–2023), where GFS and HRRR under-forecast liquid precipitation by about 29–33%; it is applied to the other global models too, which is an assumption. The snow-ratio curve is a simplified version of published Wasatch findings, not a fitted model: expect it to miss some storms by several inches of ratio. Models disagree most beyond 5 days, so treat the 10-day view as a trend.</p>
+</footer>
+
+<script>
+{
+const RESORTS=[
+ {id:'alta',name:'Alta',region:'Cottonwood Canyons',lat:40.5884,lon:-111.6386,base:8530,top:11068},
+ {id:'snowbird',name:'Snowbird',region:'Cottonwood Canyons',lat:40.5830,lon:-111.6556,base:7760,top:11000},
+ {id:'brighton',name:'Brighton',region:'Cottonwood Canyons',lat:40.5980,lon:-111.5832,base:8755,top:10500},
+ {id:'solitude',name:'Solitude',region:'Cottonwood Canyons',lat:40.6199,lon:-111.5919,base:7988,top:10488},
+ {id:'pcm',name:'Park City Mountain',region:'Park City',lat:40.6514,lon:-111.5080,base:6800,top:10026},
+ {id:'deervalley',name:'Deer Valley',region:'Park City',lat:40.6374,lon:-111.4783,base:6570,top:9570},
+ {id:'snowbasin',name:'Snowbasin',region:'Ogden Valley',lat:41.2160,lon:-111.8569,base:6391,top:9350},
+ {id:'powmow',name:'Powder Mountain',region:'Ogden Valley',lat:41.3790,lon:-111.7807,base:6900,top:9422},
+ {id:'nordic',name:'Nordic Valley',region:'Ogden Valley',lat:41.3101,lon:-111.8648,base:5400,top:6400},
+ {id:'beaver',name:'Beaver Mountain',region:'Northern Utah',lat:41.9682,lon:-111.5440,base:7232,top:8860},
+ {id:'cherry',name:'Cherry Peak',region:'Northern Utah',lat:41.9266,lon:-111.7563,base:5775,top:7050},
+ {id:'sundance',name:'Sundance',region:'Utah County',lat:40.3934,lon:-111.5888,base:6100,top:8250},
+ {id:'brianhead',name:'Brian Head',region:'Southern Utah',lat:37.7021,lon:-112.8499,base:9600,top:11307},
+ {id:'eagle',name:'Eagle Point',region:'Southern Utah',lat:38.3203,lon:-112.3836,base:9100,top:10600}
+];
+window.SNOW_RESORTS=RESORTS;
+// University of Utah research found GFS and HRRR under-forecast liquid precipitation at Alta–Collins by ~29–33%.
+const COTTONWOOD=new Set(['alta','snowbird','brighton','solitude']);
+const BIAS=1.3;
+// Each model: id fallbacks (Open-Meteo names), lead-time weight (hours ahead), whether the Cottonwood fix applies.
+const MODELS=[
+ {k:'hrrr',name:'HRRR',full:'NOAA HRRR, 3 km',ids:['ncep_hrrr_conus','gfs_hrrr'],cls:'hrrr',mark:false,bias:true,w:l=>l<18?0.35:l<48?0.2:0},
+ {k:'nbm',name:'NBM',full:'NWS National Blend',ids:['ncep_nbm_conus'],cls:'nbm',mark:true,bias:false,w:()=>0.3},
+ {k:'ecmwf',name:'ECMWF',full:'European ECMWF',ids:['ecmwf_ifs025','ecmwf_ifs'],cls:'ec',mark:true,bias:true,w:l=>l<72?0.25:0.35},
+ {k:'gfs',name:'GFS',full:'NOAA GFS',ids:['gfs_global','ncep_gfs025','gfs_seamless'],cls:'gfs',mark:true,bias:true,w:()=>0.15},
+ {k:'gem',name:'GEM',full:'Canadian GEM',ids:['gem_seamless','gem_global'],cls:'gem',mark:true,bias:true,w:()=>0.1},
+ {k:'icon',name:'ICON',full:'German ICON',ids:['icon_seamless','icon_global'],cls:'icon',mark:false,bias:true,w:l=>l<120?0.12:0.08}
+];
+const FULLVARS='precipitation,snowfall,temperature_2m,freezing_level_height,temperature_700hPa,temperature_600hPa,wind_speed_700hPa,wind_direction_700hPa';
+const MINVARS='precipitation,snowfall,temperature_2m';
+const WIN_LABEL={24:'next 24 hours',72:'next 3 days',120:'next 5 days',240:'next 10 days'};
+const METHOD_LABEL={blend:'Powder Blend',fixed:'12:1 ratio',raw:'raw model snow'};
+const CACHE='utahSnow.v2';
+const STATUS_URL=/github\.io$/.test(location.hostname)?'data/status.json':'https://gamer2live.github.io/utah-snow/data/status.json';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+const saved=store.get(CACHE+'.prefs')||{};
+const st={status:null,win:saved.win||'72',elev:saved.elev||'mid',method:saved.method||'blend',bias:saved.bias!==false,sort:saved.sort||'snow',sel:saved.sel||'alta',day:null,raw:null,at:null,loading:false,calc:null};
+const savePrefs=()=>store.set(CACHE+'.prefs',{win:st.win,elev:st.elev,method:st.method,bias:st.bias,sort:st.sort,sel:st.sel});
+const elevFt=r=>st.elev==='base'?r.base:st.elev==='top'?r.top:Math.round((r.base+r.top)/2);
+const fmt=v=>v==null?'—':v<0.05?'0':v<10?v.toFixed(1):Math.round(v).toString();
+
+// ---------- Fetching ----------
+async function fetchModel(m,pts){
+  pts=pts||RESORTS.map(r=>({lat:r.lat,lon:r.lon,elevM:Math.round(elevFt(r)*0.3048)}));
+  let last=new Error('no data');
+  for(const id of m.ids)for(const vars of [FULLVARS,MINVARS]){
+    const p=new URLSearchParams({latitude:pts.map(r=>r.lat).join(','),longitude:pts.map(r=>r.lon).join(','),
+      elevation:pts.map(r=>Math.round(r.elevM)).join(','),hourly:vars,models:id,
+      timezone:'America/Denver',forecast_days:'10',wind_speed_unit:'ms'});
+    try{
+      const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p,{cache:'no-store'});
+      if(r.status===429)throw Object.assign(new Error('the free forecast service is rate-limiting; wait a minute'),{fatal:true});
+      const j=await r.json();
+      if(!r.ok||j.error){last=new Error(j.reason||('HTTP '+r.status));continue;}
+      return {id,json:Array.isArray(j)?j:[j]};
+    }catch(e){if(e.fatal)throw e;last=e;}
+  }
+  throw last;
+}
+async function loadStatus(){try{const r=await fetch(STATUS_URL+'?t='+Date.now(),{cache:'no-store'});if(r.ok){st.status=await r.json();render();}}catch(e){}}
+async function load(){
+  loadStatus();
+  if(st.loading)return;
+  st.loading=true;$('refresh').disabled=true;$('refresh').textContent='Refreshing…';$('err').style.display='none';
+  const res=await Promise.allSettled(MODELS.map(m=>fetchModel(m)));
+  const got={};res.forEach((r,i)=>{if(r.status==='fulfilled')got[MODELS[i].k]=r.value;});
+  if(Object.keys(got).length){
+    st.raw=got;st.at=Date.now();store.set(CACHE+'.data.'+st.elev,{at:st.at,models:got});
+  }else{
+    const c=store.get(CACHE+'.data.'+st.elev),why=res[0].reason&&res[0].reason.message||'no response';
+    if(c&&c.models){st.raw=c.models;st.at=c.at;$('err').textContent='Couldn’t reach the forecast service ('+why+'). Showing the forecast saved '+new Date(c.at).toLocaleString()+'.';}
+    else $('err').textContent='Couldn’t reach the forecast service ('+why+'). Check your connection and press Refresh.';
+    $('err').style.display='block';
+  }
+  st.loading=false;$('refresh').disabled=false;$('refresh').textContent='Refresh now';
+  render();
+}
+
+// ---------- The Powder Blend ----------
+// Snow-to-liquid ratio vs crest-level temperature (°C): densest near freezing, fluffiest in the dendrite zone near -15°C.
+const SLR_T=[[2,6],[0,8],[-4,11],[-8,14],[-12,17],[-15,18],[-20,16],[-26,13]];
+function slrFromT(t){
+  if(t>=SLR_T[0][0])return SLR_T[0][1];
+  for(let i=1;i<SLR_T.length;i++){const [t1,s1]=SLR_T[i-1],[t2,s2]=SLR_T[i];if(t>=t2)return s1+(s2-s1)*(t-t1)/(t2-t1);}
+  return SLR_T[SLR_T.length-1][1];
+}
+const H=(o,v,i)=>{const a=o&&o[v];return a&&a[i]!=null?a[i]:null;};
+
+function compute(raw,pts){
+  raw=raw||st.raw;if(!raw)return null;
+  pts=pts||RESORTS.map(r=>({zm:elevFt(r)*0.3048,cw:COTTONWOOD.has(r.id)}));
+  const keys=MODELS.filter(m=>raw[m.k]);if(!keys.length)return null;
+  const ref=raw[keys[0].k].json[0].hourly.time;
+  const off=(raw[keys[0].k].json[0].utc_offset_seconds||0)*1000;
+  const times=ref.map(t=>Date.parse(t+'Z')-off);
+  let start=times.findIndex(t=>t>=Date.now()-3600e3);if(start<0)start=0;
+  const N=ref.length,dayKeys=[...new Set(ref.map(t=>t.slice(0,10)))];
+  const out=pts.map((pt,i)=>{
+    const zm=pt.zm,per={};
+    for(const m of MODELS){
+      const g=raw[m.k];if(!g||!g.json[i]||!g.json[i].hourly){per[m.k]=null;continue;}
+      const h=g.json[i].hourly,idx=new Map(h.time.map((t,k)=>[t,k]));
+      const bias=st.bias&&m.bias&&pt.cw?BIAS:1;
+      const snow=new Array(N).fill(null),water=new Array(N).fill(null),slr=new Array(N).fill(null),t2=new Array(N).fill(null),rain=new Array(N).fill(null),u=new Array(N).fill(null),v=new Array(N).fill(null);
+      const P=new Array(N).fill(null);
+      for(let k=0;k<N;k++){const j=idx.get(ref[k]);if(j==null)continue;const p=H(h,'precipitation',j);P[k]=p==null?null:p*bias;t2[k]=H(h,'temperature_2m',j);}
+      for(let k=0;k<N;k++){
+        const j=idx.get(ref[k]);if(j==null||P[k]==null){continue;}
+        const p=P[k],sf=H(h,'snowfall',j),fz=H(h,'freezing_level_height',j),T=t2[k];
+        let frac;
+        if(fz!=null)frac=clamp((zm-(fz-600))/300,0,1);
+        else if(T!=null)frac=clamp((2.5-T)/2,0,1);
+        else frac=sf!=null&&p>0?clamp(sf/(p/bias*0.7),0,1):0;
+        const t7=H(h,'temperature_700hPa',j),t6=H(h,'temperature_600hPa',j),w7=H(h,'wind_speed_700hPa',j);
+        const tc=t7!=null&&t6!=null?(t7+t6)/2:t7!=null?t7:T!=null?T-3:-6;
+        let s=slrFromT(tc);
+        if(w7!=null&&w7>8)s-=Math.min(4,(w7-8)*0.25);
+        let q12=0;for(let b=Math.max(0,k-11);b<=k;b++)q12+=P[b]||0;
+        if(q12>10)s-=Math.min(3,(q12-10)/8);
+        s=clamp(s,5,25);
+        const sw=p*frac;
+        water[k]=sw;slr[k]=s;rain[k]=p*(1-frac);
+        const wd=H(h,'wind_direction_700hPa',j);if(w7!=null&&wd!=null){u[k]=-w7*Math.sin(wd*Math.PI/180);v[k]=-w7*Math.cos(wd*Math.PI/180);}
+        snow[k]=st.method==='raw'?(sf==null?null:sf/2.54):sw*(st.method==='fixed'?12:s)/25.4;
+      }
+      per[m.k]={snow,water,slr,t2,rain,u,v};
+    }
+    // Blend hour by hour with lead-time weights over the models that have data.
+    const bs=new Array(N).fill(null),bw=new Array(N).fill(null),bt=new Array(N).fill(null),br=new Array(N).fill(null),bu=new Array(N).fill(null),bv=new Array(N).fill(null);
+    for(let k=0;k<N;k++){
+      const lead=Math.max(0,k-start);let ws=0,s=0,w=0,rr=0,tw=0,ts=0,tn=0,uw=0,us=0,vs=0;
+      for(const m of MODELS){const d=per[m.k];if(!d||d.snow[k]==null)continue;const wt=m.w(lead);if(wt<=0)continue;ws+=wt;s+=wt*d.snow[k];w+=wt*d.water[k];rr+=wt*(d.rain[k]||0);if(d.u[k]!=null){uw+=wt;us+=wt*d.u[k];vs+=wt*d.v[k];}}
+      for(const m of MODELS){const d=per[m.k];if(d&&d.t2[k]!=null){ts+=d.t2[k];tn++;}}
+      if(ws>0){bs[k]=s/ws;bw[k]=w/ws;br[k]=rr/ws;}
+      if(uw>0){bu[k]=us/uw;bv[k]=vs/uw;}
+      if(tn)bt[k]=ts/tn;
+    }
+    per.blend={snow:bs,water:bw,t2:bt,rain:br,u:bu,v:bv};
+    return per;
+  });
+  return {times,ref,start,N,dayKeys,res:out};
+}
+
+function windowTotals(c,i,win){
+  const n=win||Number(st.win),a=c.start,b=Math.min(c.N,a+n),o={};
+  for(const k of ['blend',...MODELS.map(m=>m.k)]){
+    const d=c.res[i][k];if(!d){o[k]=null;continue;}
+    let s=0,cnt=0,w=0;for(let h=a;h<b;h++){if(d.snow[h]!=null){s+=d.snow[h];w+=d.water[h]||0;cnt++;}}
+    o[k]=cnt<(b-a)*(k==='blend'?0.5:0.95)?null:s;if(k==='blend')o.water=w;
+  }
+  const vals=MODELS.map(m=>o[m.k]).filter(v=>v!=null);
+  o.min=vals.length?Math.min(...vals):null;o.max=vals.length?Math.max(...vals):null;
+  o.slr=o.water>0.5&&st.method==='blend'?o.blend*25.4/o.water:null;
+  return o;
+}
+function dayTotals(c,i,dk){
+  const o={},T=[];
+  for(const k of ['blend',...MODELS.map(m=>m.k)]){
+    const d=c.res[i][k];if(!d){o[k]=null;continue;}let s=0,w=0,n=0;
+    c.ref.forEach((t,h)=>{if(t.slice(0,10)===dk&&d.snow[h]!=null){s+=d.snow[h];w+=d.water[h]||0;n++;}});
+    o[k]=n>=6?s:null;if(k==='blend'){o.water=w;c.ref.forEach((t,h)=>{if(t.slice(0,10)===dk&&d.t2[h]!=null)T.push(d.t2[h]);});}
+  }
+  o.slr=o.water>0.5&&st.method==='blend'?o.blend*25.4/o.water:null;
+  o.hi=T.length?Math.round(Math.max(...T)*9/5+32):null;o.lo=T.length?Math.round(Math.min(...T)*9/5+32):null;
+  return o;
+}
+// Today's report for a resort: Ski Utah numbers plus live lift/run counts where a resort feed exists.
+function report(id){
+  const d=st.status&&st.status.resorts&&st.status.resorts[id];if(!d)return null;
+  const su=d.skiutah||{},det=d.detail,fresh=!!(det&&!det.stale&&Date.now()-Date.parse(det.fetched)<90*60e3);
+  const cnt=a=>a?[a.filter(x=>x.status==='open').length,a.length]:null;
+  return {su,det,fresh,lifts:fresh?cnt(det.lifts):su.lifts||null,runs:fresh?cnt(det.trails):su.runs||null,planned:!fresh,
+    d7:su.last7?su.last7.reduce((a,x)=>a+(x.in||0),0):null};
+}
+const quality=s=>s==null?'':s<9?'heavy, wet':s<12?'dense':s<16?'classic Utah':s<20?'light':'blower';
+const dayName=(s,i)=>i===0?'Today':new Date(s+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'});
+const dayDate=s=>new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+
+// ---------- Rendering ----------
+function render(){
+  for(const b of $('win').children)b.setAttribute('aria-pressed',b.dataset.w===st.win);
+  $('elev').value=st.elev;$('method').value=st.method;$('sort').value=st.sort;$('bias').checked=st.bias;
+  renderWeights();
+  if(!st.raw){$('chart').innerHTML='<div class="load">No forecast yet. Press Refresh.</div>';return;}
+  const c=compute();st.calc=c;if(!c)return;
+  const rows=RESORTS.map((r,i)=>({r,i,t:windowTotals(c,i)}));
+  renderStatus();renderHead(rows);renderChart(rows);renderHeat(c);renderDetail(c,rows);
+  document.dispatchEvent(new CustomEvent('snow:render'));
+}
+function renderStatus(){
+  const when=st.at?new Date(st.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'—';
+  $('status').innerHTML='<span class="chip">Updated '+esc(when)+'</span>'+MODELS.map(m=>'<span class="chip"><span class="mk '+m.cls+'"></span>'+m.name+(st.raw[m.k]?'':' unavailable')+'</span>').join('');
+}
+function renderHead(rows){
+  const ranked=rows.filter(x=>x.t.blend!=null).sort((a,b)=>b.t.blend-a.t.blend),win=WIN_LABEL[st.win];
+  if(!ranked.length){$('finding').textContent='No snowfall data came back for this window.';$('figs').innerHTML='';return;}
+  const best=ranked[0],q=best.t.slr;
+  $('finding').innerHTML=best.t.blend<0.5?'Dry stretch: no resort gets more than half an inch in the '+win+'.'
+    :METHOD_LABEL[st.method].replace(/^./,c=>c.toUpperCase())+', '+win+': <b>'+esc(best.r.name)+' '+fmt(best.t.blend)+'″</b>, with individual models ranging '+fmt(best.t.min)+'–'+fmt(best.t.max)+'″'+(q?', '+quality(q)+' snow (~'+Math.round(q)+':1)':'')+'.';
+  const avg=ranked.reduce((a,x)=>a+x.t.blend,0)/ranked.length;
+  const spread=ranked.reduce((a,x)=>a+((x.t.max??0)-(x.t.min??0)),0)/ranked.length;
+  const nbm=ranked.filter(x=>x.t.nbm!=null);const diff=nbm.length?nbm.reduce((a,x)=>a+x.t.blend-x.t.nbm,0)/nbm.length:null;
+  $('figs').innerHTML=[
+    ['Top resort',fmt(best.t.blend)+'″',best.r.name],
+    ['Statewide average',fmt(avg)+'″','all 14 resorts'],
+    ['Snow quality',q?Math.round(q)+':1':'—',q?quality(q)+' at '+best.r.name:'needs ratio method'],
+    ['Model agreement',spread<1.5?'Strong':spread<4?'Fair':'Weak','avg spread '+fmt(spread)+'″'],
+    ['Blend vs NWS',diff==null?'—':(diff>=0?'+':'−')+fmt(Math.abs(diff))+'″','avg difference from NBM']
+  ].map(k=>'<div class="kf"><div class="l">'+k[0]+'</div><div class="fig-n">'+esc(k[1])+'</div><div class="s">'+esc(k[2])+'</div></div>').join('');
+}
+const niceMax=v=>[2,4,6,8,12,16,20,24,30,36,48,60,72,96].find(s=>s>=v)||Math.ceil(v/24)*24;
+function opsLine(id){const rp=report(id);if(!rp)return '';const p=[];
+  if(rp.lifts)p.push(rp.lifts[0]+'/'+rp.lifts[1]+' lifts'+(rp.planned?'*':''));if(rp.su.h24!=null)p.push(rp.su.h24+'″ 24h');
+  return p.length?'<small class="ops'+(rp.lifts&&rp.lifts[0]>0?' on':'')+'">'+esc(p.join(' · '))+'</small>':'';}
+function renderChart(rows){
+  $('chartTitle').textContent='Snow totals by resort, '+WIN_LABEL[st.win];
+  const list=rows.slice();if(st.sort==='snow')list.sort((a,b)=>(b.t.blend??-1)-(a.t.blend??-1));
+  const max=niceMax(Math.max(1,...list.map(x=>Math.max(x.t.max||0,x.t.blend||0)))),pct=v=>Math.min(100,v/max*100);
+  let html='<div class="axis"><span class="sp"></span><div class="ticks">'+[0,.25,.5,.75,1].map(f=>'<span style="left:'+f*100+'%">'+Math.round(max*f)+'″</span>').join('')+'</div><span class="sp"></span></div>',region='';
+  for(const x of list){
+    if(st.sort==='region'&&x.r.region!==region){region=x.r.region;html+='<div class="region">'+esc(region)+'</div>';}
+    const t=x.t;
+    const marks=MODELS.filter(m=>m.mark&&t[m.k]!=null).map(m=>'<span class="mk '+m.cls+'" style="left:'+pct(t[m.k])+'%" title="'+m.full+': '+fmt(t[m.k])+'″"></span>').join('');
+    const per=MODELS.filter(m=>m.mark).map(m=>(m.k==='ecmwf'?'EC':m.name)+' '+fmt(t[m.k])).join(' · ');
+    html+='<div class="row'+(x.r.id===st.sel?' sel':'')+'" tabindex="0" role="button" data-id="'+x.r.id+'" aria-label="'+esc(x.r.name)+': '+fmt(t.blend)+' inches">'
+      +'<div class="rn">'+esc(x.r.name)+(COTTONWOOD.has(x.r.id)&&st.bias&&st.method!=='raw'?' <span class="cw" title="Cottonwood bias fix applied">+30%</span>':'')+'<small>'+elevFt(x.r).toLocaleString()+' ft</small>'+opsLine(x.r.id)+'<button class="mtnbtn" data-mtn="'+x.r.id+'">Mountain view ›</button></div>'
+      +'<div class="track"><div class="grid"></div>'+(t.blend!=null?'<div class="fill" style="width:'+pct(t.blend)+'%"></div>':'')
+      +(t.min!=null?'<div class="rng" style="left:'+pct(t.min)+'%;width:'+(pct(t.max)-pct(t.min))+'%"></div>':'')+marks+'</div>'
+      +'<div class="rv"><span class="fig-n'+(t.blend>=12?' alert':'')+'">'+fmt(t.blend)+'″</span><small>'+per+'</small></div></div>';
+  }
+  $('chart').innerHTML=html;
+}
+function heatColor(v){if(v==null)return 'transparent';if(v>=6)return 'color-mix(in srgb,var(--rock) '+Math.min(100,45+v*4)+'%,var(--card))';if(v<0.1)return 'var(--card)';return 'color-mix(in srgb,var(--snow2) '+Math.round(10+v*11)+'%,var(--card))';}
+function renderHeat(c){
+  const days=c.dayKeys;
+  let h='<table><thead><tr><th>Resort</th>'+days.map((s,i)=>'<th>'+esc(dayName(s,i))+'<br>'+esc(dayDate(s))+'</th>').join('')+'</tr></thead><tbody>';
+  RESORTS.forEach((r,i)=>{
+    h+='<tr><td>'+esc(r.name)+'</td>'+days.map((s,d)=>{const v=dayTotals(c,i,s),dark=v.blend!=null&&v.blend>=6;
+      const tip=r.name+', '+dayName(s,d)+': blend '+fmt(v.blend)+'″'+(v.slr?' ('+Math.round(v.slr)+':1)':'')+' · '+MODELS.map(m=>m.name+' '+fmt(v[m.k])).join(', ');
+      return '<td><button class="hc'+(v.blend==null?' na':'')+'" data-id="'+r.id+'" data-day="'+d+'" style="background:'+heatColor(v.blend)+(dark?';color:#fff':'')+'" title="'+esc(tip)+'">'+fmt(v.blend)+'</button></td>';}).join('')+'</tr>';
+  });
+  $('heat').innerHTML=h+'</tbody></table>';
+}
+function renderDetail(c,rows){
+  const x=rows.find(y=>y.r.id===st.sel)||rows[0],i=x.i;
+  $('dTitle').textContent=x.r.name+', day by day';$('dMtn').dataset.mtn=x.r.id;$('dMtn').textContent='See '+x.r.name+' in Mountain view';
+  $('dSub').textContent=x.r.region+' · forecast at '+elevFt(x.r).toLocaleString()+' ft · base '+x.r.base.toLocaleString()+' ft, summit '+x.r.top.toLocaleString()+' ft';
+  const cards=[['blend','Powder Blend','mk blend',x.t.blend,(x.t.slr?Math.round(x.t.slr)+':1, '+quality(x.t.slr):'range '+fmt(x.t.min)+'–'+fmt(x.t.max)+'″')]]
+    .concat(MODELS.map(m=>[m.k,m.full,'mk '+m.cls,x.t[m.k],x.t[m.k]==null?(m.k==='hrrr'?'only covers 48 hours':'no data'):WIN_LABEL[st.win]]));
+  $('dTot').innerHTML=cards.map(([k,l,cls,v,s])=>'<div class="kf'+(k==='blend'?' hero':'')+'"><div class="l"><span class="'+cls+'" style="vertical-align:-1px"></span> '+esc(l)+'</div><div class="fig-n">'+fmt(v)+'″</div><div class="s">'+esc(s)+'</div></div>').join('');
+  renderReport(x.r);
+  const days=c.dayKeys,vals=days.map(s=>dayTotals(c,i,s)),show=['blend',...MODELS.filter(m=>m.mark).map(m=>m.k)];
+  const mx=Math.max(2,...vals.flatMap(v=>show.map(k=>v[k]||0)));
+  $('dDays').style.setProperty('--n',days.length);
+  $('dDays').innerHTML=days.map((s,d)=>{const v=vals[d];
+    return '<div class="day"'+(st.day===d?' style="outline:2px solid var(--snow2);border-radius:10px"':'')+'><span class="dl">'+esc(dayName(s,d))+'</span><span class="dt">'+esc(dayDate(s))+'</span>'
+     +'<div class="bars">'+show.map(k=>'<i class="'+(k==='blend'?'blend':MODELS.find(m=>m.k===k).cls)+'" style="height:'+(v[k]==null?0:Math.max(1,v[k]/mx*100))+'%" title="'+(k==='blend'?'Powder Blend':MODELS.find(m=>m.k===k).full)+': '+fmt(v[k])+'″"></i>').join('')+'</div>'
+     +'<span class="dv">'+fmt(v.blend)+'″</span><span class="dt">'+(v.slr&&v.blend>=0.5?Math.round(v.slr)+':1 '+quality(v.slr):'&nbsp;')+'</span><span class="dt">'+(v.hi==null?'—':v.hi+'° / '+v.lo+'°')+'</span></div>';}).join('');
+}
+function renderReport(r){
+  const rp=report(r.id),el=$('dRep');if(!rp){el.innerHTML=st.status?'':'<p class="note">Loading today’s snow report…</p>';return;}
+  const su=rp.su,v=x=>x==null?'—':x+'″',when=t=>t?new Date(t).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
+  const bars=(su.last7||[]).map(d=>'<i title="'+esc(d.date)+': '+(d.in??'—')+'″" style="height:'+Math.max(2,Math.min(100,(d.in||0)*8))+'%"></i>').join('');
+  el.innerHTML='<div class="kf"><div class="l">Overnight</div><div class="fig-n">'+v(su.overnight)+'</div><div class="s">24h '+v(su.h24)+' · 48h '+v(su.h48)+'</div></div>'
+    +'<div class="kf"><div class="l">Last 7 days</div><div class="fig-n">'+v(rp.d7)+'</div><div class="mini">'+bars+'</div></div>'
+    +'<div class="kf"><div class="l">Base depth</div><div class="fig-n">'+v(su.base)+'</div><div class="s">season '+v(su.ytd)+'</div></div>'
+    +'<div class="kf"><div class="l">Lifts open'+(rp.planned?' (planned)':'')+'</div><div class="fig-n">'+(rp.lifts?rp.lifts[0]+'/'+rp.lifts[1]:'—')+'</div><div class="s">'+(rp.runs?rp.runs[0]+'/'+rp.runs[1]+' runs':'')+'</div></div>';
+  $('dRepNote').innerHTML='Measured snow from the <a href="'+esc(su.page||'https://www.skiutah.com')+'">Ski Utah snow report</a>'+(su.updated?', updated '+esc(when(su.updated)):'')+'. '
+    +(rp.fresh?'Lift and run counts live from '+esc(rp.det.source)+', checked '+esc(when(rp.det.fetched))+'.':'Lift and run counts are Ski Utah’s plan for the day'+(rp.det?'; the resort feed hasn’t updated recently.':'.'));
+}
+function renderWeights(){
+  const spans=[['0–18 h',6],['18–48 h',30],['2–3 days',60],['3–5 days',96],['5–10 days',180]];
+  const avail=m=>!st.raw||st.raw[m.k];
+  $('weights').innerHTML='<thead><tr><th>Model</th>'+spans.map(s=>'<th>'+s[0]+'</th>').join('')+'</tr></thead><tbody>'
+    +MODELS.map(m=>'<tr><td><span class="mk '+m.cls+'"></span> '+esc(m.full)+(avail(m)?'':' (unavailable)')+'</td>'+spans.map(([,l])=>{
+      const tot=MODELS.filter(avail).reduce((a,x)=>a+x.w(l),0),w=avail(m)&&tot?m.w(l)/tot:0;
+      return '<td><div class="wbar"><i style="width:'+Math.round(w*100)+'%"></i></div>'+(w?Math.round(w*100)+'%':'—')+'</td>';}).join('')+'</tr>').join('')+'</tbody>';
+}
+
+(function(){const pts=[32,23,14,5,-4,-13];$('slrc').innerHTML=pts.map(f=>{const s=slrFromT((f-32)*5/9);return '<div><b style="color:var(--ink);font-weight:600">'+Math.round(s)+':1</b><i style="height:'+Math.round(s/20*70)+'px"></i>'+f+'°F</div>';}).join('');})();
+window.SNOW={RESORTS,COTTONWOOD,MODELS,fetchModel,compute,windowTotals,quality,fmt,elevFt,status:()=>st.status,
+  totals(){const c=st.calc;return c?Object.fromEntries(RESORTS.map((r,i)=>[r.id,windowTotals(c,i)])):{};},
+  get win(){return st.win},set win(v){st.win=v;savePrefs();render();},get method(){return st.method},get bias(){return st.bias},get sel(){return st.sel},set sel(v){st.sel=v;savePrefs();}};
+// ---------- Events ----------
+$('refresh').addEventListener('click',load);
+$('win').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.win=b.dataset.w;savePrefs();render();});
+$('elev').addEventListener('change',e=>{st.elev=e.target.value;savePrefs();load();});
+$('method').addEventListener('change',e=>{st.method=e.target.value;savePrefs();render();});
+$('bias').addEventListener('change',e=>{st.bias=e.target.checked;savePrefs();render();});
+$('sort').addEventListener('change',e=>{st.sort=e.target.value;savePrefs();render();});
+const pick=(id,day)=>{st.sel=id;st.day=day;savePrefs();render();$('detailSec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};
+$('chart').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)pick(r.dataset.id,null);});
+$('chart').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const r=e.target.closest('.row');if(r){e.preventDefault();pick(r.dataset.id,null);}});
+$('heat').addEventListener('click',e=>{const b=e.target.closest('.hc');if(b)pick(b.dataset.id,Number(b.dataset.day));});
+
+const c0=store.get(CACHE+'.data.'+st.elev);
+if(c0&&c0.models){st.raw=c0.models;st.at=c0.at;}
+render();load();
+setInterval(load,30*60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!st.at||Date.now()-st.at>15*60e3))load();});
+}
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=t=>{$('mMsg').textContent=t;$('mMsg').style.display=t?'flex':'none';};
+if(typeof d3==='undefined'||typeof topojson==='undefined'){msg('The map needs an internet connection to load. Press Refresh once you’re online.');$('mapFinding').textContent='Map unavailable offline.';}
+else{
+const MODEL_NAME={gfs_seamless:'GFS',ecmwf_ifs025:'ECMWF',gem_seamless:'GEM'};
+const STEP=1.5,LON0=-125.25,LAT0=24,NX=40,NY=18;
+// Colour ramps: [value, hex]
+const RAIN=[[0.02,'#cdeec0'],[0.25,'#7fcf6a'],[0.5,'#2f9e44'],[1,'#1b6b35'],[2,'#f2c94c'],[3.5,'#e8743b']];
+const SNOW=[[0.1,'#d6e6fb'],[1,'#94bdf2'],[3,'#4a86de'],[6,'#2149b0'],[12,'#6a3db5'],[24,'#c03aa8']];
+const MIX=[[0.02,'#f8d0e1'],[0.5,'#ec7fb0'],[1.5,'#b8235f']];
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const RAMPS={rain:RAIN.map(([v,h])=>[v,rgb(h)]),snow:SNOW.map(([v,h])=>[v,rgb(h)]),mix:MIX.map(([v,h])=>[v,rgb(h)])};
+function col(r,v){const st=RAMPS[r];if(v<st[0][0]*0.5)return null;
+  if(v<st[0][0]){const a=(v/st[0][0]-0.5)*2;return [...st[0][1],Math.round(a*215)];}
+  for(let i=1;i<st.length;i++){if(v<=st[i][0]){const t=(v-st[i-1][0])/(st[i][0]-st[i-1][0]),a=st[i-1][1],b=st[i][1];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,215];}}
+  return [...st[st.length-1][1],215];}
+
+// Map key
+$('ramps').innerHTML=[['Snow','inches of snow',SNOW,['0.1','1','3','6','12','24+']],['Rain','inches of water',RAIN,['0.02','0.25','0.5','1','2','3.5+']],['Mix','inches of water',MIX,['0.02','0.5','1.5+']]]
+ .map(([t,u,st,tk])=>'<div class="ramp"><div class="rt">'+t+'<span>'+u+'</span></div><div class="bar" style="background:linear-gradient(90deg,'+st.map((x,i)=>x[1]+' '+(i/(st.length-1)*100)+'%').join(',')+')"></div><div class="tk">'+tk.map(x=>'<span>'+x+'</span>').join('')+'</div></div>').join('');
+
+const M={model:'gfs_seamless',sel:'t72',cache:{},topo:null,land:null,states:null,borders:null,ut:null,pts:null,idx:null,field:null,proj:null,play:null,days:[]};
+try{const p=JSON.parse(localStorage.getItem('utahSnow.map')||'{}');if(p.model)M.model=p.model;if(p.sel)M.sel=p.sel;}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('utahSnow.map',JSON.stringify({model:M.model,sel:M.sel}))}catch(e){}};
+
+async function loadTopo(){
+  if(M.topo)return;
+  const r=await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json');
+  const topo=await r.json();
+  const skip=new Set(['02','15','60','66','69','72','78']);
+  const geoms=topo.objects.states.geometries.filter(g=>!skip.has(g.id));
+  const coll={type:'GeometryCollection',geometries:geoms};
+  M.topo=topo;M.land=topojson.merge(topo,geoms);
+  M.states=topojson.feature(topo,coll).features;
+  M.borders=topojson.mesh(topo,coll,(a,b)=>a!==b);
+  M.ut=M.states.find(f=>f.properties.name==='Utah');
+  // Grid points: keep any cell whose centre or a corner touches the lower 48.
+  M.pts=[];M.idx=new Int32Array(NX*NY).fill(-1);
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){
+    const lon=LON0+i*STEP,lat=LAT0+j*STEP,h=STEP*0.75;
+    const near=[[0,0],[h,h],[h,-h],[-h,h],[-h,-h]].some(([a,b])=>d3.geoContains(M.land,[lon+a,lat+b]));
+    if(near){M.idx[j*NX+i]=M.pts.length;M.pts.push([lon,lat]);}
+  }
+}
+
+async function loadData(force){
+  const c=M.cache[M.model];
+  if(c&&!force&&Date.now()-c.at<20*60e3)return c;
+  const chunks=[];for(let k=0;k<M.pts.length;k+=100)chunks.push(M.pts.slice(k,k+100));
+  const res=await Promise.all(chunks.map(async ch=>{
+    const p=new URLSearchParams({latitude:ch.map(x=>x[1].toFixed(2)).join(','),longitude:ch.map(x=>x[0].toFixed(2)).join(','),
+      daily:'snowfall_sum,rain_sum,showers_sum',models:M.model,timezone:'America/Denver',forecast_days:'10'});
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p,{cache:'no-store'});
+    const j=await r.json();
+    if(r.status===429)throw new Error('The free forecast service is rate-limiting requests. Wait a minute and try again.');
+    if(!r.ok||j.error)throw new Error(j.reason||('HTTP '+r.status));
+    return Array.isArray(j)?j:[j];
+  }));
+  const locs=res.flat(),m=M.model;
+  const g=(d,v)=>d[v]||d[v+'_'+m]||[];
+  const data={at:Date.now(),days:(locs[0]&&locs[0].daily&&locs[0].daily.time)||[],
+    S:locs.map(l=>g(l.daily,'snowfall_sum').map(v=>v==null?null:v/2.54)),
+    R:locs.map(l=>{const a=g(l.daily,'rain_sum'),b=g(l.daily,'showers_sum');return a.map((v,i)=>v==null&&b[i]==null?null:((v||0)+(b[i]||0))/25.4);})};
+  M.cache[m]=data;return data;
+}
+
+function range(){const n=M.days.length;if(M.sel==='t72')return [0,Math.min(3,n)];if(M.sel==='t240')return [0,n];const d=Number(M.sel.slice(1));return [d,d+1];}
+function buildField(data){
+  const [a,b]=range(),n=M.pts.length,S=new Float32Array(n),R=new Float32Array(n),ok=new Uint8Array(n);
+  for(let k=0;k<n;k++){let s=0,r=0,c=0;for(let d=a;d<b;d++){const sv=data.S[k]&&data.S[k][d],rv=data.R[k]&&data.R[k][d];if(sv!=null||rv!=null){s+=sv||0;r+=rv||0;c++;}}if(c){S[k]=s;R[k]=r;ok[k]=1;}}
+  M.field={S,R,ok};
+}
+function sample(lon,lat){
+  const f=M.field;if(!f)return null;
+  const fi=(lon-LON0)/STEP,fj=(lat-LAT0)/STEP,i0=Math.floor(fi),j0=Math.floor(fj),tx=fi-i0,ty=fj-j0;
+  let w=0,s=0,r=0;
+  for(const [di,dj,wt] of [[0,0,(1-tx)*(1-ty)],[1,0,tx*(1-ty)],[0,1,(1-tx)*ty],[1,1,tx*ty]]){
+    const i=i0+di,j=j0+dj;if(i<0||j<0||i>=NX||j>=NY||wt<=0)continue;const k=M.idx[j*NX+i];if(k<0||!f.ok[k])continue;
+    w+=wt;s+=f.S[k]*wt;r+=f.R[k]*wt;}
+  return w>0?{s:s/w,r:r/w}:null;
+}
+function classify(v){
+  const snowWater=v.s/7,tot=snowWater+v.r;if(tot<0.01)return null;
+  const fr=snowWater/tot;
+  return fr>=0.7?col('snow',v.s):fr<=0.3?col('rain',v.r):col('mix',tot);
+}
+
+function draw(){
+  const el=$('map'),W=el.clientWidth,H=el.clientHeight;if(!W||!H||!M.land)return;
+  M.proj=d3.geoAlbers().fitExtent([[6,6],[W-6,H-6]],M.land);
+  const path=d3.geoPath(M.proj);
+  $('mLand').setAttribute('viewBox','0 0 '+W+' '+H);$('mLines').setAttribute('viewBox','0 0 '+W+' '+H);
+  $('mLand').innerHTML='<path d="'+path(M.land)+'"/>';
+  const R=window.SNOW_RESORTS||[];
+  $('mLines').innerHTML='<path class="b" d="'+path(M.borders)+'"/><path class="o" d="'+path(M.land)+'"/>'+(M.ut?'<path class="ut" d="'+path(M.ut)+'"/>':'')
+    +R.map(r=>{const p=M.proj([r.lon,r.lat]);return p?'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+(W<500?2.5:3.5)+'"><title>'+esc(r.name)+'</title></circle>':'';}).join('');
+  const cv=$('mCanvas'),dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
+  if(!M.field)return;
+  const sc=Math.min(0.5,Math.sqrt(160000/(W*H))),w=Math.ceil(W*sc),h=Math.ceil(H*sc);
+  const off=document.createElement('canvas');off.width=w;off.height=h;const octx=off.getContext('2d'),img=octx.createImageData(w,h),px=img.data;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const ll=M.proj.invert([(x+.5)/sc,(y+.5)/sc]);if(!ll)continue;
+    const v=sample(ll[0],ll[1]);if(!v)continue;const c=classify(v);if(!c)continue;
+    const o=(y*w+x)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=c[3];}
+  octx.putImageData(img,0,0);
+  ctx.save();ctx.scale(dpr,dpr);ctx.beginPath();d3.geoPath(M.proj,ctx)(M.land);ctx.clip();
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(off,0,0,W,H);ctx.restore();
+}
+
+const dName=(s,i)=>i===0?'Today':new Date(s+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+function renderControls(){
+  for(const b of $('mapModel').children)b.setAttribute('aria-pressed',b.dataset.m===M.model);
+  const opts=[['t72','3-day total'],['t240','10-day total'],...M.days.map((s,i)=>['d'+i,dName(s,i)])];
+  $('mapDays').innerHTML=opts.map(([k,l])=>'<button data-k="'+k+'" aria-pressed="'+(M.sel===k)+'">'+esc(l)+'</button>').join('');
+}
+function stateAt(lon,lat){const f=M.states&&M.states.find(f=>d3.geoContains(f,[lon,lat]));return f?f.properties.name:null;}
+const fmt=v=>v<0.05?'0':v<10?v.toFixed(1):Math.round(v).toString();
+function renderFinding(){
+  const f=M.field;if(!f)return;let bs=-1,bsk=-1,br=-1,brk=-1;
+  for(let k=0;k<M.pts.length;k++){if(!f.ok[k])continue;if(f.S[k]>bs&&d3.geoContains(M.land,M.pts[k])){bs=f.S[k];bsk=k;}if(f.R[k]>br&&d3.geoContains(M.land,M.pts[k])){br=f.R[k];brk=k;}}
+  const lbl=M.sel==='t72'?'over the next 3 days':M.sel==='t240'?'over the next 10 days':'on '+dName(M.days[Number(M.sel.slice(1))],Number(M.sel.slice(1)));
+  const parts=[];
+  if(bs>=0.5)parts.push('heaviest snow near '+(stateAt(...M.pts[bsk])||'the border')+' ('+fmt(bs)+'″)');
+  if(br>=0.1)parts.push('heaviest rain near '+(stateAt(...M.pts[brk])||'the coast')+' ('+fmt(br)+'″ of water)');
+  $('mapFinding').textContent=MODEL_NAME[M.model]+' '+lbl+': '+(parts.length?parts.join('; ')+'.':'mostly dry across the lower 48.');
+}
+
+let ro;
+async function refresh(force){
+  try{
+    if(!M.pts){msg('Loading map…');await loadTopo();}
+    if(!M.cache[M.model]||force)msg('Fetching '+MODEL_NAME[M.model]+' forecast for the lower 48…');
+    const data=await loadData(force);
+    M.days=data.days;if(M.sel.startsWith('d')&&Number(M.sel.slice(1))>=M.days.length)M.sel='t72';
+    buildField(data);msg('');renderControls();renderFinding();draw();
+    if(!ro){ro=new ResizeObserver(()=>draw());ro.observe($('map'));}
+  }catch(e){
+    msg('Couldn’t load the map: '+(e.message||e));renderControls();
+    if(M.land)draw();
+  }
+}
+function select(k){M.sel=k;savePrefs();const d=M.cache[M.model];if(!d)return;buildField(d);renderControls();renderFinding();draw();}
+function stopPlay(){if(M.play){clearInterval(M.play);M.play=null;$('play').textContent='▶ Play days';}}
+$('mapDays').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stopPlay();select(b.dataset.k);});
+$('mapModel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;M.model=b.dataset.m;savePrefs();renderControls();refresh(false);});
+$('play').addEventListener('click',()=>{
+  if(M.play){stopPlay();return;}if(!M.days.length)return;
+  let d=M.sel.startsWith('d')?Number(M.sel.slice(1)):-1;
+  $('play').textContent='❚❚ Pause';
+  const step=()=>{d=(d+1)%M.days.length;select('d'+d);const b=$('mapDays').querySelector('[data-k="d'+d+'"]');if(b)b.scrollIntoView({block:'nearest',inline:'nearest'});};
+  step();M.play=setInterval(step,matchMedia('(prefers-reduced-motion: reduce)').matches?2200:1100);
+});
+const showTip=e=>{
+  if(!M.proj||!M.field)return;const r=$('map').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  const ll=M.proj.invert([x,y]),tip=$('mTip');
+  if(!ll||!d3.geoContains(M.land,ll)){tip.style.display='none';return;}
+  const v=sample(ll[0],ll[1]);const st=stateAt(ll[0],ll[1]);
+  tip.textContent=(st?st+' · ':'')+'Snow '+(v?fmt(v.s):'—')+'″ · Rain '+(v?fmt(v.r):'—')+'″';
+  tip.style.display='block';const tw=tip.offsetWidth;
+  tip.style.left=Math.max(4,Math.min(r.width-tw-4,x+12))+'px';tip.style.top=Math.max(4,y-38)+'px';
+};
+$('mLines').addEventListener('pointermove',showTip);$('mLines').addEventListener('pointerdown',showTip);
+$('mLines').addEventListener('pointerleave',()=>{$('mTip').style.display='none';});
+$('refresh').addEventListener('click',()=>refresh(true));
+renderControls();refresh(true);
+}
+}
+</script>
+<script>
+{
+const S=window.SNOW,$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>v==null?'—':v<0.05?'0':v<10?v.toFixed(1):Math.round(v).toString();
+const FT=3.28084,DEG=Math.PI/180;
+const OVERPASS=[['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter'],['https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter']];
+const DEM_URL='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const NAME_KEY={alta:['alta'],snowbird:['snowbird'],brighton:['brighton'],solitude:['solitude'],pcm:['park city','canyons'],deervalley:['deer valley'],snowbasin:['snowbasin'],powmow:['powder mountain','powder mtn'],nordic:['nordic valley'],beaver:['beaver mountain'],cherry:['cherry peak'],sundance:['sundance'],brianhead:['brian head'],eagle:['eagle point']};
+const DIFF={novice:['#2e9e4f','Beginner'],easy:['#2e9e4f','Easier'],intermediate:['#1d63d8','More difficult'],advanced:['#111111','Most difficult'],expert:['#111111','Expert'],extreme:['#111111','Extreme'],freeride:['#e0762b','Off-piste']};
+const SNOWR=[[0.1,'#d6e6fb'],[1,'#94bdf2'],[3,'#4a86de'],[6,'#2149b0'],[12,'#6a3db5'],[24,'#c03aa8']];
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const RAMP=SNOWR.map(([v,h])=>[v,rgb(h)]);
+function snowRGB(v){if(v<0.05)return null;if(v<=RAMP[0][0])return [...RAMP[0][1],Math.round(v/RAMP[0][0]*170)];
+  for(let i=1;i<RAMP.length;i++)if(v<=RAMP[i][0]){const t=(v-RAMP[i-1][0])/(RAMP[i][0]-RAMP[i-1][0]),a=RAMP[i-1][1],b=RAMP[i][1];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,190];}
+  return [...RAMP[RAMP.length-1][1],190];}
+const hex=c=>'#'+c.slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+const norm=s=>String(s||'').toLowerCase().replace(/\b(the|lift|chair|chairlift|express|quad|triple|double|six|6-pack|high-speed|gondola|tram|run|trail)\b/g,'').replace(/[^a-z0-9]/g,'');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const M={resort:null,map:null,mode:'snow',pitch:true,osm:null,dem:null,fc:null,fcAt:0,status:null,markers:[],lbl:{},loaded:{},badges:{},groups:{},token:0,popup:null,kAll:1};
+const msg=t=>{$('mtnMsg').textContent=t||'';$('mtnMsg').style.display=t?'flex':'none';};
+
+// ---------- Data ----------
+// Ask two OpenStreetMap servers at once and take whichever answers first; fall back to two more.
+async function overpass(q){
+  for(const group of OVERPASS){
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),35000);
+    try{const j=await Promise.any(group.map(async u=>{const r=await fetch(u,{method:'POST',signal:ctl.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)throw new Error(r.status);const j=await r.json();if(!j.elements)throw new Error('bad');return j;}));
+      ctl.abort();clearTimeout(timer);return j;}catch(e){clearTimeout(timer);}
+  }
+  throw new Error('OpenStreetMap servers are busy. Try again in a minute.');
+}
+async function loadOSM(r){
+  const key='utahSnow.osm2.'+r.id,c=store.get(key);
+  if(c&&Date.now()-c.at<7*864e5)return c.data;
+  const j=await overpass('[out:json][timeout:45];nwr["landuse"="winter_sports"](around:7000,'+r.lat+','+r.lon+');out tags bb;(way["piste:type"="downhill"](around:5500,'+r.lat+','+r.lon+');relation["piste:type"="downhill"](around:5500,'+r.lat+','+r.lon+');way["aerialway"](around:5500,'+r.lat+','+r.lon+'););out geom;');
+  const names=NAME_KEY[r.id]||[r.name.toLowerCase()];
+  let best=null,bd=1e9;
+  for(const e of j.elements||[]){const t=e.tags||{};if(t.landuse!=='winter_sports'||!e.bounds)continue;const b=e.bounds,nm=(t.name||'').toLowerCase();
+    const cx=(b.minlon+b.maxlon)/2,cy=(b.minlat+b.maxlat)/2,d=Math.hypot(cx-r.lon,cy-r.lat)-(names.some(n=>nm.includes(n))?1:0);
+    if(d<bd){bd=d;best=b;}}
+  let bb=best?[best.minlon,best.minlat,best.maxlon,best.maxlat]:[r.lon-0.035,r.lat-0.03,r.lon+0.035,r.lat+0.03];
+  const pad=0.15,dx=(bb[2]-bb[0])*pad,dy=(bb[3]-bb[1])*pad;bb=[bb[0]-dx,bb[1]-dy,bb[2]+dx,bb[3]+dy];
+  const inside=g=>g.some(([x,y])=>x>=bb[0]&&x<=bb[2]&&y>=bb[1]&&y<=bb[3]);
+  const trails=[],lifts=[];
+  const line=g=>g&&g.length>1?g.map(p=>[+p.lon.toFixed(5),+p.lat.toFixed(5)]):null;
+  for(const e of j.elements||[]){
+    const t=e.tags||{};
+    if(t.landuse)continue;
+    if(t.aerialway){if(['pylon','station','goods','zip_line'].includes(t.aerialway))continue;const g=line(e.geometry);if(g&&inside(g))lifts.push({name:t.name||'Unnamed lift',type:t.aerialway,g});continue;}
+    const d=t['piste:difficulty']||'unknown',nm=t.name||t['piste:name']||'';
+    if(e.type==='way'){const g=line(e.geometry);if(g&&t.area!=='yes'&&inside(g))trails.push({name:nm,d,g,glade:/glade|tree/i.test(t['piste:grooming']||'')});}
+    else if(e.members)for(const mb of e.members){const g=line(mb.geometry);if(g&&mb.type==='way'&&inside(g))trails.push({name:nm,d,g,glade:false});}
+  }
+  const data={bb,trails,lifts};store.set(key,{at:Date.now(),data});return data;
+}
+function lon2x(lon,z){return (lon+180)/360*2**z;}
+function lat2y(lat,z){const s=Math.sin(lat*DEG);return (0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*2**z;}
+function x2lon(x,z){return x/2**z*360-180;}
+function y2lat(y,z){const n=Math.PI-2*Math.PI*y/2**z;return Math.atan(Math.sinh(n))/DEG;}
+function loadImg(u){return new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=()=>rej(new Error('terrain tile failed'));im.src=u;});}
+async function loadDEM(bb){
+  let z=14,x0,x1,y0,y1;
+  for(;z>=11;z--){x0=Math.floor(lon2x(bb[0],z));x1=Math.floor(lon2x(bb[2],z));y0=Math.floor(lat2y(bb[3],z));y1=Math.floor(lat2y(bb[1],z));if((x1-x0+1)*(y1-y0+1)<=12)break;}
+  const nx=x1-x0+1,ny=y1-y0+1,W=nx*256,Hh=ny*256,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const ctx=cv.getContext('2d',{willReadFrequently:true});
+  await Promise.all([...Array(nx*ny)].map(async(_,k)=>{const i=k%nx,j=Math.floor(k/nx);const im=await loadImg(DEM_URL.replace('{z}',z).replace('{x}',x0+i).replace('{y}',y0+j));ctx.drawImage(im,i*256,j*256);}));
+  const px=ctx.getImageData(0,0,W,Hh).data,E=new Float32Array(W*Hh);
+  for(let k=0;k<W*Hh;k++)E[k]=px[k*4]*256+px[k*4+1]+px[k*4+2]/256-32768;
+  const lat=(bb[1]+bb[3])/2,mpp=40075016.7*Math.cos(lat*DEG)/(256*2**z);
+  return {z,x0,y0,W,H:Hh,E,mpp,corners:[[x2lon(x0,z),y2lat(y0,z)],[x2lon(x1+1,z),y2lat(y0,z)],[x2lon(x1+1,z),y2lat(y1+1,z)],[x2lon(x0,z),y2lat(y1+1,z)]]};
+}
+const demIdx=(d,lon,lat)=>{const x=Math.floor((lon2x(lon,d.z)-d.x0)*256),y=Math.floor((lat2y(lat,d.z)-d.y0)*256);return x<0||y<0||x>=d.W||y>=d.H?-1:y*d.W+x;};
+
+function bands(r){const b=r.base/FT,t=r.top/FT;return [0,0.25,0.5,0.75,1].map(f=>b+(t-b)*f);}
+async function loadForecast(r){
+  if(M.fc&&M.fc.id===r.id&&Date.now()-M.fcAt<20*60e3)return M.fc;
+  const pts=bands(r).map(z=>({lat:r.lat,lon:r.lon,elevM:z}));
+  const res=await Promise.allSettled(S.MODELS.map(m=>S.fetchModel(m,pts)));
+  const raw={};res.forEach((x,i)=>{if(x.status==='fulfilled')raw[S.MODELS[i].k]=x.value;});
+  if(!Object.keys(raw).length)throw new Error((res[0].reason&&res[0].reason.message)||'forecast unavailable');
+  M.fc={id:r.id,raw,pts};M.fcAt=Date.now();return M.fc;
+}
+// Live lift/run status comes from the utah-snow scraper (GitHub Actions, every 15 min).
+function statusFor(r){
+  const all=S.status&&S.status(),d=all&&all.resorts&&all.resorts[r.id];if(!d)return null;
+  const det=d.detail,out={lifts:new Map(),trails:new Map(),at:null,su:d.skiutah||null,source:det&&det.source,has:!!det};
+  if(det){out.at=Date.parse(det.fetched)||null;
+    for(const l of det.lifts||[])out.lifts.set(norm(l.name),{name:l.name,status:l.status,wait:l.wait,hours:l.hours});
+    for(const t of det.trails||[]){const k=norm(t.name);if(k&&!out.trails.has(k))out.trails.set(k,{open:t.status==='open',groomed:!!t.groomed});}}
+  out.fresh=!!(out.at&&Date.now()-out.at<90*60e3&&!(det&&det.stale));
+  return out;
+}
+const findStatus=(map,name)=>{if(!map||!name)return null;const n=norm(name);if(!n)return null;if(map.has(n))return map.get(n);for(const [k,v] of map)if(k.length>3&&(k.includes(n)||n.includes(k)))return v;return null;};
+
+// ---------- Snow on the mountain ----------
+function summarize(fc){
+  const win=Number(S.win),c=S.compute(fc.raw,fc.pts.map(p=>({zm:p.elevM,cw:S.COTTONWOOD.has(M.resort.id)})));
+  const a=c.start,b=Math.min(c.N,a+win);
+  const per=c.res.map(r=>{const d=r.blend;let s=0,w=0,rn=0,u=0,v=0,sw=0;
+    for(let h=a;h<b;h++){if(d.snow[h]!=null){s+=d.snow[h];w+=d.water[h]||0;rn+=d.rain[h]||0;}if(d.u[h]!=null&&d.water[h]>0){u+=d.u[h]*d.water[h];v+=d.v[h]*d.water[h];sw+=d.water[h];}}
+    return {snow:s,water:w,rain:rn/25.4,u:sw?u/sw:0,v:sw?v/sw:0};});
+  const mid=per[2],spd=Math.hypot(mid.u,mid.v),from=(Math.atan2(-mid.u,-mid.v)/DEG+360)%360;
+  return {bands:fc.pts.map((p,i)=>({z:p.elevM,...per[i]})),spd,from,to:(from+180)%360};
+}
+function snowAt(sm,z){const b=sm.bands;if(z<=b[0].z)return b[0];if(z>=b[4].z)return b[4];
+  for(let i=1;i<5;i++)if(z<=b[i].z){const t=(z-b[i-1].z)/(b[i].z-b[i-1].z),A=b[i-1],B=b[i];return {snow:A.snow+(B.snow-A.snow)*t,rain:A.rain+(B.rain-A.rain)*t};}}
+function windFactor(sm,aspect,slope){
+  const w=Math.max(0,Math.min(1,(sm.spd-4)/10)),s=Math.max(0,Math.min(1,slope/30));
+  return Math.max(0.6,Math.min(1.5,1+0.35*Math.cos((aspect-sm.to)*DEG)*w*s));
+}
+const REL=['#e3eefb','#a9cbf4','#5b95e3','#2a56c2','#5a3cb8','#b33aa6'].map(rgb);
+function relRGB(t){t=Math.max(0,Math.min(1,t));const x=t*(REL.length-1),i=Math.min(REL.length-2,Math.floor(x)),f=x-i,a=REL[i],b=REL[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,200];}
+// Colour for a snow amount: stretched across this mountain's own range so the deep and thin zones stand out.
+function colorFor(v){const S=M.scale;if(!S||v<0.05)return v<0.05?null:snowRGB(v);if(S.rel)return relRGB((v-S.lo)/(S.hi-S.lo));return snowRGB(v/(M.k||1));}
+function paint(sm){
+  const top=Math.max(...sm.bands.map(b=>b.snow))*1.35;M.k=top>24?[24,36,48,72,96,144].find(v=>v>=top)/24:1;
+  const d=M.dem,cv=document.createElement('canvas');cv.width=d.W;cv.height=d.H;const ctx=cv.getContext('2d'),img=ctx.createImageData(d.W,d.H),px=img.data;
+  const F=new Float32Array(d.W*d.H),SN=new Float32Array(d.W*d.H),bb=M.osm.bb;
+  const bx0=(lon2x(bb[0],d.z)-d.x0)*256,bx1=(lon2x(bb[2],d.z)-d.x0)*256,by0=(lat2y(bb[3],d.z)-d.y0)*256,by1=(lat2y(bb[1],d.z)-d.y0)*256,fade=Math.max(30,(bx1-bx0)*0.12);
+  for(let y=1;y<d.H-1;y++)for(let x=1;x<d.W-1;x++){
+    const k=y*d.W+x,z=d.E[k];
+    const gx=(d.E[k+1]-d.E[k-1])/(2*d.mpp),gy=(d.E[k-d.W]-d.E[k+d.W])/(2*d.mpp);
+    const slope=Math.atan(Math.hypot(gx,gy))/DEG,aspect=(Math.atan2(-gx,-gy)/DEG+360)%360;
+    const f=windFactor(sm,aspect,slope);
+    const v=snowAt(sm,z);F[k]=f;SN[k]=v.rain>0.05&&v.rain*7>v.snow*f*0.5?-1:v.snow*f;
+  }
+  // Stretch the colour scale over the 2nd–98th percentile of snow inside the resort.
+  const samp=[];for(let y=Math.max(1,Math.floor(by0));y<Math.min(d.H-1,by1);y+=3)for(let x=Math.max(1,Math.floor(bx0));x<Math.min(d.W-1,bx1);x+=3){const v=SN[y*d.W+x];if(v>0)samp.push(v);}
+  samp.sort((a,b)=>a-b);const lo=samp.length?samp[Math.floor(samp.length*.02)]:0,hi=samp.length?samp[Math.floor(samp.length*.98)]:0;
+  M.scale={rel:hi-lo>=0.4&&hi>=0.5,lo,hi};
+  const tk=$('legSnow').querySelector('.tk'),rt=$('legSnow').querySelector('.rt');
+  if(M.scale.rel){$('legSnow').querySelector('.bar').style.background='linear-gradient(90deg,'+REL.map((c,i)=>hex(c)+' '+(i/(REL.length-1)*100)+'%').join(',')+')';
+    tk.innerHTML=[0,.2,.4,.6,.8,1].map(t=>'<span>'+fmt(lo+(hi-lo)*t)+'</span>').join('');rt.innerHTML='Forecast new snow on this mountain<span>inches</span>';}
+  else{$('legSnow').querySelector('.bar').style.background='linear-gradient(90deg,#d6e6fb 0%,#94bdf2 20%,#4a86de 40%,#2149b0 60%,#6a3db5 80%,#c03aa8 100%)';
+    tk.innerHTML=[0.1,1,3,6,12,24].map((v,i)=>'<span>'+(i===0?'0.1':Math.round(v*M.k))+(i===5?'+':'')+'</span>').join('');rt.innerHTML='Forecast new snow<span>inches</span>';}
+  for(let y=1;y<d.H-1;y++)for(let x=1;x<d.W-1;x++){const k=y*d.W+x,v=SN[k];const c=v<0?[47,158,68,170]:colorFor(v);
+    if(c){const dd=Math.max(bx0-x,x-bx1,by0-y,y-by1,0),a=Math.max(0,1-dd/fade);if(a>0){const o=k*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=c[3]*a;}}}
+  ctx.putImageData(img,0,0);M.wind=F;M.ov=cv;M.ovVer=(M.ovVer||0)+1;return M.ovVer;
+}
+function trailSnow(sm,t){
+  const d=M.dem;let s=0,n=0,fs=0,zmax=-1e9,zmin=1e9;
+  for(const [lon,lat] of t.g){const k=demIdx(d,lon,lat);if(k<0)continue;const z=d.E[k],f=M.wind[k]||1;s+=snowAt(sm,z).snow*f;fs+=f;n++;zmax=Math.max(zmax,z);zmin=Math.min(zmin,z);}
+  return n?{snow:s/n,wind:fs/n,top:zmax,bot:zmin}:null;
+}
+
+// ---------- Map ----------
+function initMap(){
+  if(M.map)return M.map;
+  if(typeof maplibregl==='undefined')throw new Error('The 3D map library didn’t load. Check your internet connection.');
+  maplibregl.addProtocol('snowov',async(params)=>{
+    const m=params.url.match(/snowov:\/\/(\d+)\/(\d+)\/(\d+)/),z=+m[1],x=+m[2],y=+m[3],d=M.dem,cv=new OffscreenCanvas(256,256),ctx=cv.getContext('2d');
+    if(d&&M.ov){const f=2**(d.z-z),sx=(x*f-d.x0)*256,sy=(y*f-d.y0)*256,sw=256*f;ctx.imageSmoothingEnabled=true;ctx.drawImage(M.ov,sx,sy,sw,sw,0,0,256,256);}
+    const blob=await cv.convertToBlob({type:'image/png'});return {data:await blob.arrayBuffer()};
+  });
+  const dem={type:'raster-dem',tiles:[DEM_URL],encoding:'terrarium',tileSize:256,maxzoom:14};
+  M.map=new maplibregl.Map({container:'mtn',attributionControl:false,maxPitch:75,
+    style:{version:8,sources:{dem,demh:{...dem}},layers:[
+      {id:'bg',type:'background',paint:{'background-color':'#edf1f5'}},
+      {id:'hs',type:'hillshade',source:'demh',paint:{'hillshade-shadow-color':'#3a4656','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#8193a8','hillshade-exaggeration':0.65,'hillshade-illumination-direction':315}}],
+      terrain:{source:'dem',exaggeration:1.35}},center:[-111.64,40.59],zoom:12});
+  M.map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
+  M.map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Trails & lifts © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Terrain: AWS Terrain Tiles (USGS) · Forecast: Open-Meteo'}));
+  M.map.on('zoom',()=>{const z=M.map.getZoom(),show=z>=13.2||(z>=12&&M.markers.length<=16);for(const mk of M.markers)mk.getElement().style.display=show?'':'none';});
+  let raf=0;M.map.on('move',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;declutter();});});
+  return M.map;
+}
+const ready=map=>map.loaded()?Promise.resolve():new Promise(r=>map.once('load',r));
+function bearingUphill(){
+  const d=M.dem,vals=[];for(let k=0;k<d.E.length;k+=7)vals.push(d.E[k]);vals.sort((a,b)=>a-b);
+  const lo=vals[Math.floor(vals.length*.2)],hi=vals[Math.floor(vals.length*.8)];let lx=0,ly=0,ln=0,hx=0,hy=0,hn=0;
+  for(let y=0;y<d.H;y+=4)for(let x=0;x<d.W;x+=4){const z=d.E[y*d.W+x];if(z<=lo){lx+=x;ly+=y;ln++;}else if(z>=hi){hx+=x;hy+=y;hn++;}}
+  if(!ln||!hn)return 0;return (Math.atan2(hx/hn-lx/ln,-(hy/hn-ly/ln))/DEG+360)%360;
+}
+function setLayers(sm,ver){
+  const map=M.map,o=M.osm,st=M.status,id=M.resort.id;
+  if(map.getLayer('snow-l'))map.removeLayer('snow-l');if(map.getSource('snow'))map.removeSource('snow');
+  const c=M.dem.corners;
+  map.addSource('snow',{type:'raster',tiles:['snowov://{z}/{x}/{y}?v='+ver],tileSize:256,minzoom:8,maxzoom:16,bounds:[c[0][0],c[2][1],c[1][0],c[0][1]]});
+  map.addLayer({id:'snow-l',type:'raster',source:'snow',paint:{'raster-opacity':M.mode==='snow'?0.62:0,'raster-fade-duration':0}},map.getLayer('above-snow')?'above-snow':undefined);
+  const tf=o.trails.map((t,i)=>{const ts=trailSnow(sm,t),ss=st&&st.fresh?findStatus(st.trails,t.name):null,dc=(DIFF[t.d]||['#7a8694','Unrated'])[0],cc=colorFor(ts?ts.snow:0);
+    return {type:'Feature',id:i,geometry:{type:'LineString',coordinates:t.g},properties:{name:t.name||'Unnamed run',d:t.d,dc,sc:cc?hex(cc):'#9aa7b5',snow:ts?ts.snow:0,wind:ts?ts.wind:1,open:ss?(ss.open?1:0):-1,groomed:ss&&ss.groomed?1:0}};});
+  const lf=o.lifts.map(l=>{const ss=findStatus(st&&st.lifts,l.name);const s=ss?ss.status.toLowerCase():'';
+    const state=!ss||!st.fresh?'unknown':s==='open'?'open':s==='hold'||s==='scheduled'?'hold':'closed';
+    return {type:'Feature',geometry:{type:'LineString',coordinates:l.g},properties:{name:l.name,state,raw:ss?ss.status:'',lc:{open:'#16a34a',hold:'#f59e0b',closed:'#dc2626',unknown:'#1b2330'}[state]}};});
+  const T='trails-'+id,L='lifts-'+id;
+  if(map.getSource(T)){map.getSource(T).setData({type:'FeatureCollection',features:tf});map.getSource(L).setData({type:'FeatureCollection',features:lf});}
+  else{
+    map.addSource(T,{type:'geojson',data:{type:'FeatureCollection',features:tf}});
+    map.addSource(L,{type:'geojson',data:{type:'FeatureCollection',features:lf}});
+    map.addLayer({id:'tc-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,1.5,15,6],'line-opacity':0.85}});
+    map.addLayer({id:'tl-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','dc'],'line-width':['interpolate',['linear'],['zoom'],11,0.8,15,3.6],'line-opacity':['case',['==',['get','open'],0],0.3,1]}});
+    map.addLayer({id:'lc-'+id,type:'line',source:L,paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2,15,5]}});
+    map.addLayer({id:'ll-'+id,type:'line',source:L,paint:{'line-color':['get','lc'],'line-width':['interpolate',['linear'],['zoom'],11,1,15,2.4],'line-dasharray':[3,1]}});
+    hoverLayers(['tl-'+id,'ll-'+id]);
+  }
+  for(const mk of (M.lbl[id]||[]))mk.remove();
+  M.lbl[id]=lf.map(f=>{const g=f.geometry.coordinates,el=document.createElement('div');el.className='liftlbl '+f.properties.state;el.textContent=f.properties.name;return new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(g[g.length-1]).addTo(map);});
+  M.markers=Object.values(M.lbl).flat();M.loaded[id]=true;map.fire('zoom');
+  M.trailFeatures=tf;M.liftFeatures=lf;
+}
+function hoverLayers(ids){
+  const map=M.map;if(!M.popup)M.popup=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:10,className:'mpop'});
+  const show=e=>{const f=e.features&&e.features[0];if(!f)return;map.getCanvas().style.cursor='pointer';const p=f.properties;
+    const html=f.layer.id.startsWith('ll-')?'<b>'+esc(p.name)+'</b><br>Lift · '+esc(p.state==='unknown'?'status not live':p.raw)
+      :'<b>'+esc(p.name)+'</b><br>'+esc((DIFF[p.d]||['','Unrated'])[1])+(f.layer.id==='tl-'+(M.resort&&M.resort.id)?' · '+fmt(+p.snow)+'″ forecast'+(+p.wind>1.12?' · wind-loaded':+p.wind<0.9?' · wind-scoured':''):'')+(+p.open===1?'<br>Open'+(+p.groomed===1?' · groomed':''):+p.open===0?'<br>Closed today':'');
+    M.popup.setLngLat(e.lngLat).setHTML(html).addTo(map);};
+  for(const id of ids){map.on('mousemove',id,show);map.on('click',id,show);map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';M.popup.remove();});}
+}
+
+// ---------- Side panel ----------
+const compass=d=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(d/22.5)%16];
+function renderSide(sm){
+  const r=M.resort,win={24:'next 24 hours',72:'next 3 days',120:'next 5 days',240:'next 10 days'}[S.win];
+  const mx=Math.max(1,...sm.bands.map(b=>b.snow));
+  $('mBands').innerHTML=sm.bands.slice().reverse().map((b,i)=>'<div class="eb"><span>'+['Summit','Upper','Mid','Lower','Base'][i]+'<small>'+Math.round(b.z*FT).toLocaleString()+' ft</small></span><div class="ebt"><i style="width:'+(b.snow/mx*100)+'%"></i></div><b>'+fmt(b.snow)+'″</b></div>').join('')
+    +(sm.bands[0].rain>0.05?'<p class="note" style="margin:6px 0 0">Rain expected low on the mountain: about '+fmt(sm.bands[0].rain)+'″ of water at the base.</p>':'');
+  const strong=sm.spd>=6;
+  $('mWind').innerHTML='<svg viewBox="-50 -50 100 100" class="rose" aria-hidden="true"><circle r="44" fill="none" stroke="currentColor" stroke-opacity=".25"/>'
+    +['N','E','S','W'].map((t,i)=>'<text x="'+Math.sin(i*Math.PI/2)*36+'" y="'+(-Math.cos(i*Math.PI/2)*36+4)+'" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">'+t+'</text>').join('')
+    +'<g transform="rotate('+sm.to+')"><line y1="22" y2="-22" stroke="#5aa2f5" stroke-width="5" stroke-linecap="round"/><path d="M-9 -16 L0 -30 L9 -16 Z" fill="#5aa2f5"/></g></svg>'
+    +'<div><b>Storm winds from the '+compass(sm.from)+'</b>, about '+Math.round(sm.spd*2.237)+' mph at ridge-top.<br>'
+    +(strong?'Expect the deepest snow on <b>'+compass(sm.to)+'-facing</b> slopes and in lee gullies; '+compass(sm.from)+'-facing ridges get scoured.':'Light winds: snow should fall fairly evenly, with little drifting.')+'</div>';
+  const list=(M.trailFeatures||[]).filter(f=>f.properties.name!=='Unnamed run');
+  const seen=new Map();for(const f of list){const p=f.properties,k=p.name;if(!seen.has(k)||seen.get(k).snow<p.snow)seen.set(k,p);}
+  const top=[...seen.values()].sort((a,b)=>b.snow-a.snow).slice(0,8);
+  $('mRuns').innerHTML=top.length?top.map(p=>'<li><span class="dd" style="background:'+((DIFF[p.d]||['#7a8694'])[0])+'"></span><span class="rnm">'+esc(p.name)+(p.wind>1.12?' <em>lee-loaded</em>':'')+'</span><b>'+fmt(p.snow)+'″</b></li>').join(''):'<li>No named runs in OpenStreetMap here.</li>';
+  const st=M.status,lifts=(M.liftFeatures||[]).map(f=>f.properties),su=st&&st.su;
+  const counts={open:0,closed:0,hold:0,unknown:0};lifts.forEach(l=>counts[l.state]++);
+  const when=t=>new Date(t).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'});
+  const suLine=su&&su.lifts?'Ski Utah plan for today: '+su.lifts[0]+' of '+su.lifts[1]+' lifts, '+(su.runs?su.runs[0]+' of '+su.runs[1]+' runs':'')+'.':'';
+  $('mLiftHead').textContent=st&&st.fresh?counts.open+' of '+lifts.length+' lifts open':su&&su.lifts?su.lifts[0]+' of '+su.lifts[1]+' lifts planned':'Lifts ('+lifts.length+')';
+  $('mLifts').innerHTML=lifts.map(l=>'<li><span class="ls '+l.state+'"></span><span class="rnm">'+esc(l.name)+'</span><small>'+esc(l.state==='unknown'?'':l.raw)+'</small></li>').join('');
+  $('mSub').textContent=r.region+' · '+r.base.toLocaleString()+'–'+r.top.toLocaleString()+' ft · Powder Blend, '+win+' · '+M.osm.trails.length+' run segments, '+M.osm.lifts.length+' lifts mapped';
+  $('mNote').textContent=st&&st.fresh?'Live from '+st.source+', checked '+when(st.at)+'. Faded runs on the map are closed. '+suLine
+    :st&&st.has?'Lift status from '+st.source+' was last checked '+(st.at?when(st.at):'a while ago')+', so it isn’t shown as live. '+suLine
+    :(suLine?suLine+' Lift-by-lift status for '+r.name+' isn’t available yet.':'Lift-by-lift status for '+r.name+' isn’t available yet.');
+}
+
+// ---------- Statewide overview ----------
+const BADGE={snowbird:['right',[-8,16]],alta:['right',[-8,-20]],brighton:['left',[8,-20]],solitude:['left',[8,16]],pcm:['right',[-8,-4]],deervalley:['left',[8,8]],snowbasin:['right',[-8,0]],powmow:['left',[8,-6]],nordic:['right',[-8,18]],beaver:['left',[8,0]],cherry:['right',[-8,0]],sundance:['left',[8,0]]};
+function badgeColor(v){const c=snowRGB(Math.max(0.2,(v||0)/M.kAll));return c?hex(c):'#5b6472';}
+function renderBadges(){
+  if(!M.map)return;const t=S.totals();
+  const mx=Math.max(0,...Object.values(t).map(x=>x&&x.blend||0))*1.1;M.kAll=mx>24?[24,36,48,72,96,144].find(v=>v>=mx)/24:1;
+  for(const r of S.RESORTS){
+    let mk=M.badges[r.id];
+    if(!mk){const el=document.createElement('button');el.className='rbadge';el.type='button';el.addEventListener('click',ev=>{ev.stopPropagation();if(ev.target.closest('.more')){const z=M.map.getZoom();M.map.flyTo({center:[r.lon,r.lat],zoom:Math.max(z+2.2,9.5),duration:1100});}else show(r.id);});
+      mk=M.badges[r.id]=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([r.lon,r.lat]).addTo(M.map);}
+    const v=t[r.id]&&t[r.id].blend,el=mk.getElement();
+    el.innerHTML='<i style="background:'+badgeColor(v)+'"></i><b>'+fmt(v)+'″</b><span>'+esc(r.name)+'</span><em class="more" hidden></em>';
+    el.setAttribute('aria-label',r.name+': '+fmt(v)+' inches forecast. Open mountain view');
+    el.classList.toggle('cur',!!(M.resort&&M.resort.id===r.id));
+  }
+  declutter();
+}
+// Hide pins that would overlap a snowier neighbour; the survivor shows "+N" and zooms in when tapped.
+function declutter(){
+  if(!M.map)return;const t=S.totals();
+  const items=S.RESORTS.filter(r=>M.badges[r.id]).sort((a,b)=>(M.resort&&a.id===M.resort.id?-1:0)||(M.resort&&b.id===M.resort.id?1:0)||((t[b.id]&&t[b.id].blend)||0)-((t[a.id]&&t[a.id].blend)||0));
+  const kept=[];
+  for(const r of items){const el=M.badges[r.id].getElement(),p=M.map.project([r.lon,r.lat]),w=el.offsetWidth||130,h=el.offsetHeight||34;
+    const b={x0:p.x-w/2-3,x1:p.x+w/2+3,y0:p.y-h-3,y1:p.y+3};
+    const hit=kept.find(k=>!(b.x1<k.b.x0||b.x0>k.b.x1||b.y1<k.b.y0||b.y0>k.b.y1));
+    if(hit){hit.n++;el.style.visibility='hidden';}else{kept.push({el,b,n:0});el.style.visibility='';}}
+  for(const k of kept){const m=k.el.querySelector('.more');if(m){m.hidden=!k.n;m.textContent='+'+k.n;m.title='Zoom in to see '+k.n+' more';}}
+}
+function renderAll(){
+  const t=S.totals(),win={24:'next 24 hours',72:'next 3 days',120:'next 5 days',240:'next 10 days'}[S.win];
+  const list=S.RESORTS.map(r=>({r,v:t[r.id]&&t[r.id].blend})).sort((a,b)=>(b.v??-1)-(a.v??-1));
+  $('mAll').innerHTML=list.map(x=>'<li><button class="alink" data-go="'+x.r.id+'"><span class="dd" style="background:'+badgeColor(x.v)+'"></span><span class="rnm">'+esc(x.r.name)+'<small style="display:block">'+esc(x.r.region)+'</small></span><b>'+fmt(x.v)+'″</b></button></li>').join('');
+  if(!M.resort){$('mSub').textContent='All 14 Utah resorts on real terrain · Powder Blend, '+win+' · Click any resort to fly in';}
+}
+async function overview(){
+  M.resort=null;++M.token;$('mResort').value='all';$('mTitle').textContent='Every Utah resort';
+  document.querySelectorAll('#tab-mountain .rs').forEach(e=>e.style.display='none');$('mAllBox').style.display='';
+  try{const map=initMap();await ready(map);msg('');renderBadges();renderAll();map.fire('zoom');
+    $('legSnow').querySelector('.tk').innerHTML=[0.1,1,3,6,12,24].map((v,i)=>'<span>'+(i===0?'0.1':Math.round(v*M.kAll))+(i===5?'+':'')+'</span>').join('');
+    $('legSnow').querySelector('.bar').style.background='linear-gradient(90deg,#d6e6fb 0%,#94bdf2 20%,#4a86de 40%,#2149b0 60%,#6a3db5 80%,#c03aa8 100%)';$('legSnow').querySelector('.rt').innerHTML='Forecast new snow<span>inches</span>';
+    const xs=S.RESORTS.map(r=>r.lon),ys=S.RESORTS.map(r=>r.lat);
+    const cam=map.cameraForBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:60});
+    map.easeTo({center:cam.center,zoom:cam.zoom,pitch:M.pitch?45:0,bearing:0,duration:1400});
+  }catch(e){msg('Couldn’t load the map: '+(e.message||e));}
+}
+
+// ---------- Flow ----------
+async function show(id){
+  const r=S.RESORTS.find(x=>x.id===id)||S.RESORTS[0];M.resort=r;S.sel=r.id;$('mResort').value=r.id;
+  document.querySelectorAll('#tab-mountain .rs').forEach(e=>e.style.display='');$('mAllBox').style.display='none';if(M.map)renderBadges();
+  $('mTitle').textContent=r.name;const tk=++M.token;
+  try{
+    msg('Loading terrain, trails and lifts for '+r.name+'…');
+    const map=initMap();await ready(map);
+    const fcP=loadForecast(r);fcP.catch(()=>{});
+    const osm=await loadOSM(r);if(tk!==M.token)return;M.osm=osm;msg('Painting the forecast onto '+r.name+'…');
+    const [dem]=await Promise.all([loadDEM(osm.bb),fcP]);if(tk!==M.token)return;
+    M.dem=dem;
+    msg('');draw();renderBadges();M.map.fire('zoom');
+    const b=osm.bb,br=bearingUphill(),cam=map.cameraForBounds([[b[0],b[1]],[b[2],b[3]]],{padding:20,bearing:br})||{};
+    map.easeTo({center:cam.center,zoom:(cam.zoom||13)+(M.pitch?1.15:0.25),bearing:br,pitch:M.pitch?62:0,duration:1400});
+  }catch(e){if(tk===M.token)msg('Couldn’t load the mountain: '+(e.message||e));}
+}
+function draw(){
+  if(!M.dem||!M.fc||!M.osm)return;
+  M.status=statusFor(M.resort);const sm=summarize(M.fc);M.sm=sm;setLayers(sm,paint(sm));renderSide(sm);
+  for(const b of $('mWin').children)b.setAttribute('aria-pressed',b.dataset.w===S.win);
+}
+function setMode(m){M.mode=m;for(const b of $('mMode').children)b.setAttribute('aria-pressed',b.dataset.mode===m);
+  if(M.map&&M.map.getLayer('snow-l')){M.map.setPaintProperty('snow-l','raster-opacity',m==='snow'?0.62:0);}
+  $('legSnow').style.display=m==='snow'?'':'none';}
+
+// ---------- Tabs ----------
+function tab(name){
+  const mtn=name==='mountain';$('tab-forecast').hidden=mtn;$('tab-mountain').hidden=!mtn;
+  for(const b of $('tabs').children)b.setAttribute('aria-selected',b.dataset.tab===name);
+  if(mtn){if(location.hash!=='#mountain')history.replaceState(null,'','#mountain');const want=M.want;M.want=null;
+    if(want&&(!M.resort||M.resort.id!==want))show(want);else if(!M.resort&&!M.ov)overview();else if(M.map)M.map.resize();for(const b of $('mWin').children)b.setAttribute('aria-pressed',b.dataset.w===S.win);}
+  else if(location.hash)history.replaceState(null,'',location.pathname);
+}
+$('mResort').innerHTML='<option value="all">All Utah resorts</option>'+S.RESORTS.map(r=>'<option value="'+r.id+'">'+esc(r.name)+'</option>').join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.tab);});
+$('mResort').addEventListener('change',e=>e.target.value==='all'?overview():show(e.target.value));
+$('mAll').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go);});
+$('mBack').addEventListener('click',overview);
+$('mWin').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.win=b.dataset.w;}});
+$('mMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.mode);});
+$('m3d').addEventListener('click',()=>{M.pitch=!M.pitch;$('m3d').textContent=M.pitch?'Flat view':'3D view';if(M.map)M.map.easeTo({pitch:M.pitch?62:0,duration:800});});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mtn]');if(!b)return;e.stopPropagation();M.want=b.dataset.mtn;tab('mountain');},true);
+document.addEventListener('snow:render',()=>{if($('tab-mountain').hidden)return;renderBadges();renderAll();if(M.resort)draw();for(const b of $('mWin').children)b.setAttribute('aria-pressed',b.dataset.w===S.win);});
+$('refresh').addEventListener('click',()=>{M.fcAt=0;if(!$('tab-mountain').hidden&&M.resort)show(M.resort.id);});
+setMode('snow');
+if(location.hash==='#mountain')tab('mountain');
+}
+
+</script>
+</body>
+</html>
