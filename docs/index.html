@@ -877,9 +877,13 @@ async function overpass(q){
 }
 // Each resort's lifts and runs are the ones inside its own OpenStreetMap ski-area boundary,
 // so neighbours that touch (Brighton/Solitude, Alta/Snowbird, Park City/Deer Valley) don't bleed into each other.
+const OSM_URL=/github\.io$/.test(location.hostname)?'data/osm/':'https://gamer2live.github.io/utah-snow/data/osm/';
 async function loadOSM(r){
   const key='utahSnow.osm3.'+r.id,c=store.get(key);
   if(c&&Date.now()-c.at<7*864e5)return c.data;
+  // Weekly prebuilt map from GitHub Actions: instant, and works when the public map servers are down.
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);const res=await fetch(OSM_URL+r.id+'.json',{signal:ctl.signal});clearTimeout(tm);
+    if(res.ok){const j=await res.json();if(j&&j.lifts&&j.trails&&(j.lifts.length||j.trails.length)){const data={bb:j.bb,trails:j.trails,lifts:j.lifts};store.set(key,{at:Date.now(),data});return data;}}}catch(e){}
   const keys=NAME_KEY[r.id]||[r.name.toLowerCase()];
   const lu=await overpass('[out:json][timeout:60];nwr["landuse"="winter_sports"](around:9000,'+r.lat+','+r.lon+');out geom;');
   const polys=[];
