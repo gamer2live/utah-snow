@@ -98,11 +98,13 @@ export async function buildResort(r) {
 
 async function main() {
   await mkdir(OUT, { recursive: true });
-  const only = process.argv.slice(2), problems = [];
+  // --weekly: rebuild a resort only when its saved map is 6 or more days old (the daily job calls it this way).
+  const args = process.argv.slice(2), weekly = args.includes('--weekly'), only = args.filter(a => !a.startsWith('--')), problems = [];
   for (const r of RESORTS) {
     if (only.length && !only.includes(r.id)) continue;
     const file = new URL(`${r.id}.json`, OUT);
     let prev = null; try { prev = JSON.parse(await readFile(file, 'utf8')); } catch {}
+    if (weekly && prev && Date.now() - Date.parse(prev.built) < 6 * 864e5) { console.log(`${r.id}: map is recent, skipped`); continue; }
     try {
       const data = await buildResort(r);
       if (!data.lifts.length && !data.trails.length) throw new Error('no lifts or runs found');
@@ -113,6 +115,6 @@ async function main() {
     } catch (e) { problems.push(`${r.id}: ${e.message}`); console.error(`${r.id}: ${e.message}`); }
     await sleep(6000);
   }
-  if (problems.length === RESORTS.length) process.exit(1);
+  if (problems.length && problems.length === (only.length || RESORTS.length)) process.exit(1);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main();

@@ -4,7 +4,8 @@ A personal snow dashboard for Utah's 14 ski resorts: <https://gamer2live.github.
 
 - **Powder Blend forecast**: six weather models (HRRR, NWS National Blend, ECMWF, GFS, GEM, ICON) blended by lead time, with a Utah-tuned snow-to-liquid ratio. Forecast data from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - **Mountain view**: 3D terrain with runs and lifts from [OpenStreetMap](https://www.openstreetmap.org/copyright) and forecast snow painted by elevation and wind exposure.
-- **Live resort status**: a GitHub Action (`scrape.mjs`) runs every 15 minutes and writes `docs/data/status.json`.
+- **Resort status**: a GitHub Action runs once a day at 9:00 AM Mountain (16:00 UTC). `scrape.mjs` writes `docs/data/status.json`; `maps.mjs --weekly` rebuilds each resort's runs and lifts in `docs/data/osm/` once a week.
+- **Saved on your device**: forecasts, the US map, runs, lifts and terrain are kept in the browser. New weather downloads only when you press a Refresh button, which keeps use well under Open-Meteo's free limit of about 10,000 requests a day.
 
 ## Data collected
 
