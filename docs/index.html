@@ -205,11 +205,11 @@ footer{border-top:1px solid var(--line)}
   <div class="top">
     <div>
       <h1>Utah Snow Forecast</h1>
-      <p class="sub">14 resorts · Powder Blend of 6 models, tuned for Utah · Refreshes every time you open it</p>
+      <p class="sub">14 resorts · Powder Blend of 6 models, tuned for Utah · Saved on this device; press Refresh for new data</p>
     </div>
-    <button class="primary" id="refresh">Refresh now</button>
+    <button class="primary" id="refresh" title="Downloads new forecasts: about 84 of Open-Meteo’s 10,000 free daily requests">Refresh now</button>
   </div>
-  <p class="finding" id="finding">Pulling the latest model runs…</p>
+  <p class="finding" id="finding">Loading your saved forecast…</p>
   <div class="status" id="status"></div>
   <div class="err" id="err"></div>
   <div class="figs" id="figs"></div>
@@ -248,12 +248,13 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band" style="padding-top:0" id="usmap">
   <h2 id="mapTitle">Snow and rain across the US</h2>
-  <p class="sub" id="mapFinding" style="margin:0">Loading the national forecast…</p>
+  <p class="sub" id="mapFinding" style="margin:0">Loading the saved national forecast…</p>
   <div class="maptime">
     <div class="seg" role="group" aria-label="Map model" id="mapModel">
       <button data-m="gfs_seamless">GFS</button><button data-m="ecmwf_ifs025">ECMWF</button><button data-m="gem_seamless">GEM</button>
     </div>
     <button id="play" aria-label="Play day by day">▶ Play days</button>
+    <button id="usRefresh" title="Downloads this model's national forecast: about 450 of Open-Meteo’s 10,000 free daily requests">Refresh US map</button>
     <div class="days-seg" id="mapDays" role="group" aria-label="Map time period"></div>
   </div>
   <div class="mapwrap">
@@ -328,6 +329,8 @@ footer{border-top:1px solid var(--line)}
       <div class="seg" id="mMode" role="group" aria-label="Map layer"><button data-mode="snow">Forecast snow</button><button data-mode="trails">Trail map</button></div>
       <button id="m3d">Flat view</button>
       <button id="mBack">All of Utah</button>
+      <button id="mRefresh" title="Downloads this mountain's forecast at five elevations: about 30 of the 10,000 free daily requests">Refresh this mountain</button>
+      <button id="mSaveAll" title="Downloads runs, lifts and terrain for all 14 resorts so every mountain opens instantly. Weather isn't included.">Save all mountains</button>
     </div>
   </div>
   <div class="mgrid">
@@ -346,6 +349,7 @@ footer{border-top:1px solid var(--line)}
     </div>
     <aside class="mside">
       <div class="guide" id="mAllBox"><h3>Every resort, most snow first</h3><ol class="mlist" id="mAll" style="max-height:none"></ol></div>
+      <p class="note" id="mSaved" style="margin:0"></p>
       <div class="guide rs"><h3>Snow by elevation</h3><div id="mBands"></div></div>
       <div class="guide rs"><h3>Where the wind puts it</h3><div class="windbox" id="mWind"></div></div>
       <div class="guide rs"><h3>Deepest runs</h3><ol class="mlist" id="mRuns"></ol></div>
@@ -381,6 +385,21 @@ const RESORTS=[
 window.SNOW_RESORTS=RESORTS;
 // University of Utah research found GFS and HRRR under-forecast liquid precipitation at Alta–Collins by ~29–33%.
 const COTTONWOOD=new Set(['alta','snowbird','brighton','solitude']);
+// Saved data lives in the browser's database (IndexedDB): far roomier than localStorage, and kept until you clear it.
+const SDB=window.SDB=(()=>{let dbp=null;
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{try{const q=indexedDB.open('utahSnow',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);}catch(e){rej(e);}}));
+  const run=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error);});};
+  return {get:k=>run('readonly',o=>o.get(k)).catch(()=>undefined),set:(k,v)=>run('readwrite',o=>o.put(v,k)).catch(()=>{}),
+    del:k=>run('readwrite',o=>o.delete(k)).catch(()=>{}),keys:()=>run('readonly',o=>o.getAllKeys()).catch(()=>[])};})();
+// A "status day" starts at 9:00 AM Mountain, when the daily lift check runs.
+const DAYFMT=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver'});
+const statusDay=t=>DAYFMT.format(new Date(t-9*3600e3));
+const stamp=t=>new Date(t).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'});
+const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?'just now':m<60?m+' min ago':m<2880?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago';};
+// Open-Meteo's refusals name their limit: per minute, per hour or per day.
+async function limitError(r){let why='';try{why=(await r.json()).reason||'';}catch(e){}
+  return Object.assign(new Error(/daily/i.test(why)?'Open-Meteo’s free daily limit is used up. It resets within a day; your saved forecast still works':/hour/i.test(why)?'Open-Meteo’s hourly limit is used up. Try again within the hour':'the free forecast service is busy. Wait a minute and try again'),{fatal:true});}
+window.SNOWUTIL={SDB,statusDay,stamp,ago,limitError};
 const BIAS=1.3;
 // Each model: id fallbacks (Open-Meteo names), lead-time weight (hours ahead), whether the Cottonwood fix applies.
 const MODELS=[
@@ -418,7 +437,7 @@ async function fetchModel(m,pts){
       timezone:'America/Denver',forecast_days:'10',wind_speed_unit:'ms'});
     try{
       const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p,{cache:'no-store'});
-      if(r.status===429)throw Object.assign(new Error('the free forecast service is rate-limiting; wait a minute'),{fatal:true});
+      if(r.status===429)throw await limitError(r);
       const j=await r.json();
       if(!r.ok||j.error){last=new Error(j.reason||('HTTP '+r.status));continue;}
       return {id,json:Array.isArray(j)?j:[j]};
@@ -426,18 +445,24 @@ async function fetchModel(m,pts){
   }
   throw last;
 }
-async function loadStatus(){try{const r=await fetch(STATUS_URL+'?t='+Date.now(),{cache:'no-store'});if(r.ok){st.status=await r.json();render();}}catch(e){}}
+// Lift status: one check per day after 9:00 AM Mountain, then the saved copy all day.
+async function loadStatus(){
+  const now=Date.now(),today=statusDay(now);let c=await SDB.get('status');
+  const gen=c&&c.data&&Date.parse(c.data.generated);
+  const due=!c||statusDay(c.at)!==today||(gen&&statusDay(gen)!==today&&now-c.at>20*60e3);
+  if(due){try{const r=await fetch(STATUS_URL+'?t='+now,{cache:'no-store'});if(r.ok){c={at:now,data:await r.json()};SDB.set('status',c);}}catch(e){}}
+  if(c&&c.data){st.status=c.data;st.statusAt=c.at;render();}
+}
 async function load(){
-  loadStatus();
   if(st.loading)return;
   st.loading=true;$('refresh').disabled=true;$('refresh').textContent='Refreshing…';$('err').style.display='none';
   const res=await Promise.allSettled(MODELS.map(m=>fetchModel(m)));
   const got={};res.forEach((r,i)=>{if(r.status==='fulfilled')got[MODELS[i].k]=r.value;});
   if(Object.keys(got).length){
-    st.raw=got;st.at=Date.now();store.set(CACHE+'.data.'+st.elev,{at:st.at,models:got});
+    st.raw=got;st.at=Date.now();await SDB.set('fc.'+st.elev,{at:st.at,models:got});
   }else{
-    const c=store.get(CACHE+'.data.'+st.elev),why=res[0].reason&&res[0].reason.message||'no response';
-    if(c&&c.models){st.raw=c.models;st.at=c.at;$('err').textContent='Couldn’t reach the forecast service ('+why+'). Showing the forecast saved '+new Date(c.at).toLocaleString()+'.';}
+    const c=await SDB.get('fc.'+st.elev),why=res[0].reason&&res[0].reason.message||'no response';
+    if(c&&c.models){st.raw=c.models;st.at=c.at;$('err').textContent='Couldn’t reach the forecast service ('+why+'). Showing the forecast saved '+stamp(c.at)+'.';}
     else $('err').textContent='Couldn’t reach the forecast service ('+why+'). Check your connection and press Refresh.';
     $('err').style.display='block';
   }
@@ -536,7 +561,7 @@ function dayTotals(c,i,dk){
 // Today's report for a resort: Ski Utah numbers plus live lift/run counts where a resort feed exists.
 function report(id){
   const d=st.status&&st.status.resorts&&st.status.resorts[id];if(!d)return null;
-  const su=d.skiutah||{},det=d.detail,fresh=!!(det&&!det.stale&&Date.now()-Date.parse(det.fetched)<90*60e3);
+  const su=d.skiutah||{},det=d.detail,fresh=!!(det&&!det.stale&&statusDay(Date.parse(det.fetched))===statusDay(Date.now()));
   const cnt=a=>a?[a.filter(x=>x.status==='open').length,a.length]:null;
   return {su,det,fresh,lifts:fresh?cnt(det.lifts):su.lifts||null,runs:fresh?cnt(det.trails):su.runs||null,planned:!fresh,
     d7:su.last7?su.last7.reduce((a,x)=>a+(x.in||0),0):null};
@@ -557,8 +582,7 @@ function render(){
   document.dispatchEvent(new CustomEvent('snow:render'));
 }
 function renderStatus(){
-  const when=st.at?new Date(st.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'—';
-  $('status').innerHTML='<span class="chip">Updated '+esc(when)+'</span>'+MODELS.map(m=>'<span class="chip"><span class="mk '+m.cls+'"></span>'+m.name+(st.raw[m.k]?'':' unavailable')+'</span>').join('');
+  $('status').innerHTML='<span class="chip">Forecast from '+esc(st.at?stamp(st.at)+' · '+ago(st.at):'—')+'</span>'+MODELS.map(m=>'<span class="chip"><span class="mk '+m.cls+'"></span>'+m.name+(st.raw[m.k]?'':' unavailable')+'</span>').join('');
 }
 function renderHead(rows){
   const ranked=rows.filter(x=>x.t.blend!=null).sort((a,b)=>b.t.blend-a.t.blend),win=WIN_LABEL[st.win];
@@ -635,7 +659,7 @@ function renderReport(r){
     +'<div class="kf"><div class="l">Base depth</div><div class="fig-n">'+v(su.base)+'</div><div class="s">season '+v(su.ytd)+'</div></div>'
     +'<div class="kf"><div class="l">Lifts open'+(rp.planned?' (planned)':'')+'</div><div class="fig-n">'+(rp.lifts?rp.lifts[0]+'/'+rp.lifts[1]:'—')+'</div><div class="s">'+(rp.runs?rp.runs[0]+'/'+rp.runs[1]+' runs':'')+'</div></div>';
   $('dRepNote').innerHTML='Measured snow from the <a href="'+esc(su.page||'https://www.skiutah.com')+'">Ski Utah snow report</a>'+(su.updated?', updated '+esc(when(su.updated)):'')+'. '
-    +(rp.fresh?'Lift and run counts live from '+esc(rp.det.source)+', checked '+esc(when(rp.det.fetched))+'.':'Lift and run counts are Ski Utah’s plan for the day'+(rp.det?'; the resort feed hasn’t updated recently.':'.'));
+    +(rp.fresh?'Lift and run counts from '+esc(rp.det.source)+', checked '+esc(when(rp.det.fetched))+' (checked once a day at 9 AM).':'Lift and run counts are Ski Utah’s plan for the day'+(rp.det?'; today’s 9 AM resort check hasn’t come in yet.':'.'));
 }
 function renderWeights(){
   const spans=[['0–18 h',6],['18–48 h',30],['2–3 days',60],['3–5 days',96],['5–10 days',180]];
@@ -647,13 +671,13 @@ function renderWeights(){
 }
 
 (function(){const pts=[32,23,14,5,-4,-13];$('slrc').innerHTML=pts.map(f=>{const s=slrFromT((f-32)*5/9);return '<div><b style="color:var(--ink);font-weight:600">'+Math.round(s)+':1</b><i style="height:'+Math.round(s/20*70)+'px"></i>'+f+'°F</div>';}).join('');})();
-window.SNOW={RESORTS,COTTONWOOD,MODELS,fetchModel,compute,windowTotals,quality,fmt,elevFt,status:()=>st.status,
+window.SNOW={RESORTS,COTTONWOOD,MODELS,fetchModel,compute,windowTotals,quality,fmt,elevFt,status:()=>st.status,statusAt:()=>st.statusAt,
   totals(){const c=st.calc;return c?Object.fromEntries(RESORTS.map((r,i)=>[r.id,windowTotals(c,i)])):{};},
   get win(){return st.win},set win(v){st.win=v;savePrefs();render();},get method(){return st.method},get bias(){return st.bias},get sel(){return st.sel},set sel(v){st.sel=v;savePrefs();}};
 // ---------- Events ----------
 $('refresh').addEventListener('click',load);
 $('win').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.win=b.dataset.w;savePrefs();render();});
-$('elev').addEventListener('change',e=>{st.elev=e.target.value;savePrefs();load();});
+$('elev').addEventListener('change',async e=>{st.elev=e.target.value;savePrefs();const c=await SDB.get('fc.'+st.elev);if(c&&c.models){st.raw=c.models;st.at=c.at;render();}else load();});
 $('method').addEventListener('change',e=>{st.method=e.target.value;savePrefs();render();});
 $('bias').addEventListener('change',e=>{st.bias=e.target.checked;savePrefs();render();});
 $('sort').addEventListener('change',e=>{st.sort=e.target.value;savePrefs();render();});
@@ -662,11 +686,15 @@ $('chart').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)pi
 $('chart').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const r=e.target.closest('.row');if(r){e.preventDefault();pick(r.dataset.id,null);}});
 $('heat').addEventListener('click',e=>{const b=e.target.closest('.hc');if(b)pick(b.dataset.id,Number(b.dataset.day));});
 
-const c0=store.get(CACHE+'.data.'+st.elev);
-if(c0&&c0.models){st.raw=c0.models;st.at=c0.at;}
-render();load();
-setInterval(load,30*60e3);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!st.at||Date.now()-st.at>15*60e3))load();});
+// Open with what's saved; new forecasts download only when you press Refresh (or the very first time).
+(async()=>{
+  let c0=await SDB.get('fc.'+st.elev);
+  if(!c0){const old=store.get(CACHE+'.data.'+st.elev);if(old&&old.models){c0=old;SDB.set('fc.'+st.elev,old);}}
+  try{['base','mid','top'].forEach(e=>localStorage.removeItem(CACHE+'.data.'+e));Object.keys(localStorage).filter(k=>/^utahSnow\.osm/.test(k)).forEach(k=>localStorage.removeItem(k));}catch(e){}
+  if(c0&&c0.models){st.raw=c0.models;st.at=c0.at;}
+  render();loadStatus();
+  if(!st.raw)load();
+})();
 }
 
 </script>
@@ -677,7 +705,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const msg=t=>{$('mMsg').textContent=t;$('mMsg').style.display=t?'flex':'none';};
 if(typeof d3==='undefined'||typeof topojson==='undefined'){msg('The map needs an internet connection to load. Press Refresh once you’re online.');$('mapFinding').textContent='Map unavailable offline.';}
 else{
-const MODEL_NAME={gfs_seamless:'GFS',ecmwf_ifs025:'ECMWF',gem_seamless:'GEM'};
+const MODEL_NAME={gfs_seamless:'GFS',ecmwf_ifs025:'ECMWF',gem_seamless:'GEM'},SU=window.SNOWUTIL;
 const STEP=1.5,LON0=-125.25,LAT0=24,NX=40,NY=18;
 // Colour ramps: [value, hex]
 const RAIN=[[0.02,'#cdeec0'],[0.25,'#7fcf6a'],[0.5,'#2f9e44'],[1,'#1b6b35'],[2,'#f2c94c'],[3.5,'#e8743b']];
@@ -718,16 +746,19 @@ async function loadTopo(){
   }
 }
 
+// The national map downloads only when you press "Refresh US map"; otherwise it shows the saved copy.
 async function loadData(force){
-  const c=M.cache[M.model];
-  if(c&&!force&&Date.now()-c.at<20*60e3)return c;
+  let c=M.cache[M.model];
+  if(!c&&!force){c=await SU.SDB.get('us.'+M.model);if(c)M.cache[M.model]=c;}
+  if(c&&!force)return c;
+  if(!force)return null;
   const chunks=[];for(let k=0;k<M.pts.length;k+=100)chunks.push(M.pts.slice(k,k+100));
   const res=await Promise.all(chunks.map(async ch=>{
     const p=new URLSearchParams({latitude:ch.map(x=>x[1].toFixed(2)).join(','),longitude:ch.map(x=>x[0].toFixed(2)).join(','),
       daily:'snowfall_sum,rain_sum,showers_sum',models:M.model,timezone:'America/Denver',forecast_days:'10'});
     const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p,{cache:'no-store'});
+    if(r.status===429)throw await SU.limitError(r);
     const j=await r.json();
-    if(r.status===429)throw new Error('The free forecast service is rate-limiting requests. Wait a minute and try again.');
     if(!r.ok||j.error)throw new Error(j.reason||('HTTP '+r.status));
     return Array.isArray(j)?j:[j];
   }));
@@ -736,7 +767,7 @@ async function loadData(force){
   const data={at:Date.now(),days:(locs[0]&&locs[0].daily&&locs[0].daily.time)||[],
     S:locs.map(l=>g(l.daily,'snowfall_sum').map(v=>v==null?null:v/2.54)),
     R:locs.map(l=>{const a=g(l.daily,'rain_sum'),b=g(l.daily,'showers_sum');return a.map((v,i)=>v==null&&b[i]==null?null:((v||0)+(b[i]||0))/25.4);})};
-  M.cache[m]=data;return data;
+  M.cache[m]=data;SU.SDB.set('us.'+m,data);return data;
 }
 
 function range(){const n=M.days.length;if(M.sel==='t72')return [0,Math.min(3,n)];if(M.sel==='t240')return [0,n];const d=Number(M.sel.slice(1));return [d,d+1];}
@@ -805,13 +836,17 @@ let ro;
 async function refresh(force){
   try{
     if(!M.pts){msg('Loading map…');await loadTopo();}
-    if(!M.cache[M.model]||force)msg('Fetching '+MODEL_NAME[M.model]+' forecast for the lower 48…');
+    if(force)msg('Fetching '+MODEL_NAME[M.model]+' forecast for the lower 48…');
     const data=await loadData(force);
+    if(!data){M.field=null;M.days=[];msg('No '+MODEL_NAME[M.model]+' map saved yet. Press “Refresh US map” to download it.');renderControls();
+      $('mapFinding').textContent='Saved on this device after the first download. Each download uses about 450 of the 10,000 free daily forecast requests.';draw();
+      if(!ro){ro=new ResizeObserver(()=>draw());ro.observe($('map'));}return;}
     M.days=data.days;if(M.sel.startsWith('d')&&Number(M.sel.slice(1))>=M.days.length)M.sel='t72';
     buildField(data);msg('');renderControls();renderFinding();draw();
+    $('mapFinding').textContent+=' Forecast from '+SU.stamp(data.at)+' ('+SU.ago(data.at)+').';
     if(!ro){ro=new ResizeObserver(()=>draw());ro.observe($('map'));}
   }catch(e){
-    msg('Couldn’t load the map: '+(e.message||e));renderControls();
+    msg('Couldn’t load the map: '+(e.message||e));renderControls();if(M.cache[M.model]){buildField(M.cache[M.model]);renderFinding();}
     if(M.land)draw();
   }
 }
@@ -837,14 +872,14 @@ const showTip=e=>{
 };
 $('mLines').addEventListener('pointermove',showTip);$('mLines').addEventListener('pointerdown',showTip);
 $('mLines').addEventListener('pointerleave',()=>{$('mTip').style.display='none';});
-$('refresh').addEventListener('click',()=>refresh(true));
-renderControls();refresh(true);
+$('usRefresh').addEventListener('click',()=>refresh(true));
+renderControls();refresh(false);
 }
 }
 </script>
 <script>
 {
-const S=window.SNOW,$=id=>document.getElementById(id);
+const S=window.SNOW,SU=window.SNOWUTIL,$=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v==null?'—':v<0.05?'0':v<10?v.toFixed(1):Math.round(v).toString();
 const FT=3.28084,DEG=Math.PI/180;
@@ -878,12 +913,12 @@ async function overpass(q){
 // Each resort's lifts and runs are the ones inside its own OpenStreetMap ski-area boundary,
 // so neighbours that touch (Brighton/Solitude, Alta/Snowbird, Park City/Deer Valley) don't bleed into each other.
 const OSM_URL=/github\.io$/.test(location.hostname)?'data/osm/':'https://gamer2live.github.io/utah-snow/data/osm/';
-async function loadOSM(r){
-  const key='utahSnow.osm3.'+r.id,c=store.get(key);
-  if(c&&Date.now()-c.at<7*864e5)return c.data;
+async function loadOSM(r,update){
+  const key='osm.'+r.id;
+  if(!update){const c=await SU.SDB.get(key);if(c&&c.data)return c.data;}
   // Weekly prebuilt map from GitHub Actions: instant, and works when the public map servers are down.
   try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);const res=await fetch(OSM_URL+r.id+'.json',{signal:ctl.signal});clearTimeout(tm);
-    if(res.ok){const j=await res.json();if(j&&j.lifts&&j.trails&&(j.lifts.length||j.trails.length)){const data={bb:j.bb,trails:j.trails,lifts:j.lifts};store.set(key,{at:Date.now(),data});return data;}}}catch(e){}
+    if(res.ok){const j=await res.json();if(j&&j.lifts&&j.trails&&(j.lifts.length||j.trails.length)){const data={bb:j.bb,trails:j.trails,lifts:j.lifts};await SU.SDB.set(key,{at:Date.now(),data});return data;}}}catch(e){}
   const keys=NAME_KEY[r.id]||[r.name.toLowerCase()];
   const lu=await overpass('[out:json][timeout:60];nwr["landuse"="winter_sports"](around:9000,'+r.lat+','+r.lon+');out geom;');
   const polys=[];
@@ -916,18 +951,22 @@ async function loadOSM(r){
     if(e.type==='way'){if(e.geometry&&e.geometry.length>1&&t.area!=='yes'&&mine(e.geometry))trails.push({name:nm,d,g:line(e.geometry),glade:/glade|tree/i.test(t['piste:grooming']||'')});}
     else if(e.members)for(const mb of e.members){if(mb.type==='way'&&mb.geometry&&mb.geometry.length>1&&mine(mb.geometry))trails.push({name:nm,d,g:line(mb.geometry),glade:false});}
   }
-  const data={bb,trails,lifts};store.set(key,{at:Date.now(),data});return data;
+  const data={bb,trails,lifts};await SU.SDB.set(key,{at:Date.now(),data});return data;
 }
 function lon2x(lon,z){return (lon+180)/360*2**z;}
 function lat2y(lat,z){const s=Math.sin(lat*DEG);return (0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*2**z;}
 function x2lon(x,z){return x/2**z*360-180;}
 function y2lat(y,z){const n=Math.PI-2*Math.PI*y/2**z;return Math.atan(Math.sinh(n))/DEG;}
+// Terrain tiles never change, so each one is downloaded once and kept on the device.
+const demTile=async(z,x,y)=>{const k='dem.'+z+'/'+x+'/'+y,c=await SU.SDB.get(k);if(c)return c;
+  const r=await fetch(DEM_URL.replace('{z}',z).replace('{x}',x).replace('{y}',y));if(!r.ok)throw new Error('terrain tile failed');
+  const b=await r.blob();SU.SDB.set(k,b);return b;};
 function loadImg(u){return new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=()=>rej(new Error('terrain tile failed'));im.src=u;});}
 async function loadDEM(bb){
   let z=14,x0,x1,y0,y1;
   for(;z>=11;z--){x0=Math.floor(lon2x(bb[0],z));x1=Math.floor(lon2x(bb[2],z));y0=Math.floor(lat2y(bb[3],z));y1=Math.floor(lat2y(bb[1],z));if((x1-x0+1)*(y1-y0+1)<=12)break;}
   const nx=x1-x0+1,ny=y1-y0+1,W=nx*256,Hh=ny*256,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const ctx=cv.getContext('2d',{willReadFrequently:true});
-  await Promise.all([...Array(nx*ny)].map(async(_,k)=>{const i=k%nx,j=Math.floor(k/nx);const im=await loadImg(DEM_URL.replace('{z}',z).replace('{x}',x0+i).replace('{y}',y0+j));ctx.drawImage(im,i*256,j*256);}));
+  await Promise.all([...Array(nx*ny)].map(async(_,k)=>{const i=k%nx,j=Math.floor(k/nx);const im=await createImageBitmap(await demTile(z,x0+i,y0+j));ctx.drawImage(im,i*256,j*256);}));
   const px=ctx.getImageData(0,0,W,Hh).data,E=new Float32Array(W*Hh);
   for(let k=0;k<W*Hh;k++)E[k]=px[k*4]*256+px[k*4+1]+px[k*4+2]/256-32768;
   const lat=(bb[1]+bb[3])/2,mpp=40075016.7*Math.cos(lat*DEG)/(256*2**z);
@@ -936,22 +975,23 @@ async function loadDEM(bb){
 const demIdx=(d,lon,lat)=>{const x=Math.floor((lon2x(lon,d.z)-d.x0)*256),y=Math.floor((lat2y(lat,d.z)-d.y0)*256);return x<0||y<0||x>=d.W||y>=d.H?-1:y*d.W+x;};
 
 function bands(r){const b=r.base/FT,t=r.top/FT;return [0,0.25,0.5,0.75,1].map(f=>b+(t-b)*f);}
-async function loadForecast(r){
-  if(M.fc&&M.fc.id===r.id&&Date.now()-M.fcAt<20*60e3)return M.fc;
+async function loadForecast(r,force){
+  if(!force&&M.fc&&M.fc.id===r.id)return M.fc;
+  if(!force){const c=await SU.SDB.get('mfc.'+r.id);if(c&&c.raw){M.fc={id:r.id,raw:c.raw,pts:c.pts,at:c.at};return M.fc;}}
   const pts=bands(r).map(z=>({lat:r.lat,lon:r.lon,elevM:z}));
   const res=await Promise.allSettled(S.MODELS.map(m=>S.fetchModel(m,pts)));
   const raw={};res.forEach((x,i)=>{if(x.status==='fulfilled')raw[S.MODELS[i].k]=x.value;});
   if(!Object.keys(raw).length)throw new Error((res[0].reason&&res[0].reason.message)||'forecast unavailable');
-  M.fc={id:r.id,raw,pts};M.fcAt=Date.now();return M.fc;
+  M.fc={id:r.id,raw,pts,at:Date.now()};SU.SDB.set('mfc.'+r.id,{raw,pts,at:M.fc.at});return M.fc;
 }
-// Live lift/run status comes from the utah-snow scraper (GitHub Actions, every 15 min).
+// Lift/run status comes from the utah-snow scraper (GitHub Actions, once a day at 9 AM Mountain).
 function statusFor(r){
   const all=S.status&&S.status(),d=all&&all.resorts&&all.resorts[r.id];if(!d)return null;
   const det=d.detail,out={lifts:new Map(),trails:new Map(),at:null,su:d.skiutah||null,source:det&&det.source,has:!!det};
   if(det){out.at=Date.parse(det.fetched)||null;
     for(const l of det.lifts||[])out.lifts.set(norm(l.name),{name:l.name,status:l.status,wait:l.wait,hours:l.hours});
     for(const t of det.trails||[]){const k=norm(t.name);if(k&&!out.trails.has(k))out.trails.set(k,{open:t.status==='open',groomed:!!t.groomed,difficulty:t.difficulty||null});}}
-  out.fresh=!!(out.at&&Date.now()-out.at<90*60e3&&!(det&&det.stale));
+  out.fresh=!!(out.at&&SU.statusDay(out.at)===SU.statusDay(Date.now())&&!(det&&det.stale));
   return out;
 }
 function editDist(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[b.length];}
@@ -1021,19 +1061,22 @@ function initMap(){
     if(d&&M.ov){const f=2**(d.z-z),sx=(x*f-d.x0)*256,sy=(y*f-d.y0)*256,sw=256*f;ctx.imageSmoothingEnabled=true;ctx.drawImage(M.ov,sx,sy,sw,sw,0,0,256,256);}
     const blob=await cv.convertToBlob({type:'image/png'});return {data:await blob.arrayBuffer()};
   });
-  const dem={type:'raster-dem',tiles:[DEM_URL],encoding:'terrarium',tileSize:256,maxzoom:14};
+  maplibregl.addProtocol('cdem',async(params)=>{const m=params.url.match(/cdem:\/\/(\d+)\/(\d+)\/(\d+)/);return {data:await (await demTile(+m[1],+m[2],+m[3])).arrayBuffer()};});
+  const dem={type:'raster-dem',tiles:['cdem://{z}/{x}/{y}'],encoding:'terrarium',tileSize:256,maxzoom:14};
   M.map=new maplibregl.Map({container:'mtn',attributionControl:false,maxPitch:75,
     style:{version:8,sources:{dem,demh:{...dem}},layers:[
       {id:'bg',type:'background',paint:{'background-color':'#edf1f5'}},
       {id:'hs',type:'hillshade',source:'demh',paint:{'hillshade-shadow-color':'#3a4656','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#8193a8','hillshade-exaggeration':0.65,'hillshade-illumination-direction':315}}],
       terrain:{source:'dem',exaggeration:1.35}},center:[-111.64,40.59],zoom:12});
+  M.map.once('load',()=>{M.mapReady=true;});
   M.map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
   M.map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Trails & lifts © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Terrain: AWS Terrain Tiles (USGS) · Forecast: Open-Meteo'}));
   M.map.on('zoom',()=>{const z=M.map.getZoom(),show=z>=13.2||(z>=12&&M.markers.length<=16);for(const mk of M.markers)mk.getElement().style.display=show?'':'none';});
   let raf=0;M.map.on('move',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;declutter();});});
   return M.map;
 }
-const ready=map=>map.loaded()?Promise.resolve():new Promise(r=>map.once('load',r));
+// map.loaded() turns false again whenever tiles are loading, so remember the one-time 'load' event instead.
+const ready=map=>M.mapReady?Promise.resolve():new Promise(r=>map.once('load',()=>{M.mapReady=true;r();}));
 function bearingUphill(){
   const d=M.dem,vals=[];for(let k=0;k<d.E.length;k+=7)vals.push(d.E[k]);vals.sort((a,b)=>a-b);
   const lo=vals[Math.floor(vals.length*.2)],hi=vals[Math.floor(vals.length*.8)];let lx=0,ly=0,ln=0,hx=0,hy=0,hn=0;
@@ -1100,9 +1143,9 @@ function renderSide(sm){
   $('mLiftHead').textContent=st&&st.fresh?counts.open+' of '+(lifts.length-counts.unknown)+' lifts open':su&&su.lifts?su.lifts[0]+' of '+su.lifts[1]+' lifts planned':'Lifts ('+lifts.length+')';
   lifts.sort((x,y)=>(x.state==='unknown')-(y.state==='unknown'));
   $('mLifts').innerHTML=lifts.map(l=>'<li><span class="ls '+l.state+'"></span><span class="rnm">'+esc(l.name)+'</span><small>'+esc(l.state==='unknown'?'':l.raw)+'</small></li>').join('');
-  $('mSub').textContent=r.region+' · '+r.base.toLocaleString()+'–'+r.top.toLocaleString()+' ft · Powder Blend, '+win+' · '+M.osm.trails.length+' run segments, '+M.osm.lifts.length+' lifts mapped';
-  $('mNote').textContent=st&&st.fresh?'Live from '+st.source+', checked '+when(st.at)+'. Faded runs on the map are closed. '+suLine
-    :st&&st.has?'Lift status from '+st.source+' was last checked '+(st.at?when(st.at):'a while ago')+', so it isn’t shown as live. '+suLine
+  $('mSub').textContent=r.region+' · '+r.base.toLocaleString()+'–'+r.top.toLocaleString()+' ft · Powder Blend, '+win+' · '+M.osm.trails.length+' run segments, '+M.osm.lifts.length+' lifts mapped · Forecast from '+SU.stamp(M.fc.at||Date.now())+' ('+SU.ago(M.fc.at||Date.now())+')';
+  $('mNote').textContent=st&&st.fresh?'From '+st.source+', checked '+when(st.at)+' (checked once a day at 9 AM). Faded runs on the map are closed. '+suLine
+    :st&&st.has?'Today’s 9 AM check from '+st.source+' hasn’t come in yet (last check '+(st.at?when(st.at):'unknown')+'), so lifts aren’t shown as open or closed. '+suLine
     :(suLine?suLine+' Lift-by-lift status for '+r.name+' isn’t available yet.':'Lift-by-lift status for '+r.name+' isn’t available yet.');
 }
 
@@ -1153,14 +1196,14 @@ async function overview(){
 }
 
 // ---------- Flow ----------
-async function show(id){
+async function show(id,refreshFc){
   const r=S.RESORTS.find(x=>x.id===id)||S.RESORTS[0];M.resort=r;S.sel=r.id;$('mResort').value=r.id;
   document.querySelectorAll('#tab-mountain .rs').forEach(e=>e.style.display='');$('mAllBox').style.display='none';if(M.map)renderBadges();
   $('mTitle').textContent=r.name;const tk=++M.token;
   try{
     msg('Loading terrain, trails and lifts for '+r.name+'…');
     const map=initMap();await ready(map);
-    const fcP=loadForecast(r);fcP.catch(()=>{});
+    const fcP=loadForecast(r,refreshFc);fcP.catch(()=>{});
     const osm=await loadOSM(r);if(tk!==M.token)return;M.osm=osm;msg('Painting the forecast onto '+r.name+'…');
     const [dem]=await Promise.all([loadDEM(osm.bb),fcP]);if(tk!==M.token)return;
     M.dem=dem;
@@ -1177,6 +1220,25 @@ function draw(){
 function setMode(m){M.mode=m;for(const b of $('mMode').children)b.setAttribute('aria-pressed',b.dataset.mode===m);
   if(M.map&&M.map.getLayer('snow-l')){M.map.setPaintProperty('snow-l','raster-opacity',m==='snow'?0.62:0);}
   $('legSnow').style.display=m==='snow'?'':'none';}
+
+// ---------- Save all mountains ----------
+// Downloads every resort's runs, lifts and terrain (not weather, which counts toward the daily limit).
+async function saveAll(){
+  const btn=$('mSaveAll');if(btn.disabled)return;btn.disabled=true;let done=0,bad=[];
+  for(const r of S.RESORTS){btn.textContent='Saving '+(done+1)+' of '+S.RESORTS.length+'…';
+    try{const o=await loadOSM(r),b=o.bb,jobs=[];
+      for(let z=11;z<=14;z++){const x0=Math.floor(lon2x(b[0],z)),x1=Math.floor(lon2x(b[2],z)),y0=Math.floor(lat2y(b[3],z)),y1=Math.floor(lat2y(b[1],z));
+        for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)jobs.push([z,x,y]);}
+      for(let i=0;i<jobs.length;i+=6)await Promise.all(jobs.slice(i,i+6).map(([z,x,y])=>demTile(z,x,y).catch(()=>{bad.push(r.name);})));
+    }catch(e){bad.push(r.name);}
+    done++;}
+  btn.disabled=false;btn.textContent='Save all mountains';
+  const miss=[...new Set(bad)];storageLine(miss.length?'Couldn’t fully save: '+miss.join(', ')+'. Press again later to finish.':'All 14 mountains saved on this device.');
+}
+async function storageLine(extra){
+  let t='';try{const e=await navigator.storage.estimate();t='Saved on this device: about '+Math.max(1,Math.round((e.usage||0)/1048576))+' MB.';}catch(e){}
+  $('mSaved').textContent=[extra,t].filter(Boolean).join(' ');
+}
 
 // ---------- Tabs ----------
 function tab(name){
@@ -1196,7 +1258,10 @@ $('mMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 $('m3d').addEventListener('click',()=>{M.pitch=!M.pitch;$('m3d').textContent=M.pitch?'Flat view':'3D view';if(M.map)M.map.easeTo({pitch:M.pitch?62:0,duration:800});});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mtn]');if(!b)return;e.stopPropagation();M.want=b.dataset.mtn;tab('mountain');},true);
 document.addEventListener('snow:render',()=>{if($('tab-mountain').hidden)return;renderBadges();renderAll();if(M.resort)draw();for(const b of $('mWin').children)b.setAttribute('aria-pressed',b.dataset.w===S.win);});
-$('refresh').addEventListener('click',()=>{M.fcAt=0;if(!$('tab-mountain').hidden&&M.resort)show(M.resort.id);});
+$('refresh').addEventListener('click',()=>{if(!$('tab-mountain').hidden&&M.resort)show(M.resort.id,true);});
+$('mRefresh').addEventListener('click',()=>{if(M.resort)show(M.resort.id,true);});
+$('mSaveAll').addEventListener('click',saveAll);
+storageLine();
 setMode('snow');
 if(location.hash==='#mountain')tab('mountain');
 }
