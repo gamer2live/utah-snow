@@ -1,10 +1,11 @@
 {
- "generated": "2026-12-02T04:29:17.525Z",
+ "generated": "2026-12-02T05:08:30.768Z",
  "resorts": {
   "alta": {
    "built": "2026-12-02T04:04:28.812Z",
    "runs": 127,
    "lifts": 11,
+   "handDrawn": 0,
    "coverage": {
     "listed": 116,
     "onMap": 100,
@@ -45,6 +46,7 @@
    "built": "2026-12-02T04:05:12.098Z",
    "runs": 242,
    "lifts": 14,
+   "handDrawn": 0,
    "coverage": {
     "listed": 150,
     "onMap": 142,
@@ -100,17 +102,14 @@
   },
   "brighton": {
    "built": "2026-12-02T04:09:33.266Z",
-   "runs": 89,
+   "runs": 93,
    "lifts": 8,
+   "handDrawn": 4,
    "coverage": {
     "listed": 76,
-    "onMap": 57,
+    "onMap": 63,
     "missing": [
      "Mary Main",
-     "Explorer Main",
-     "Simon's Way",
-     "Clark's Roost",
-     "Shoulder",
      "Majestic Main",
      "SS Traverse",
      "Short Shot",
@@ -120,8 +119,6 @@
      "State Street",
      "Randy's Chute",
      "Waterfall",
-     "Sawbuck",
-     "Snake Bowl",
      "Chicken Out",
      "Pick Em Up",
      "Great Divide"
@@ -147,6 +144,7 @@
    "built": "2026-12-02T04:10:20.164Z",
    "runs": 89,
    "lifts": 9,
+   "handDrawn": 0,
    "coverage": {
     "listed": 90,
     "onMap": 85,
@@ -171,6 +169,7 @@
    "built": "2026-12-02T04:10:48.164Z",
    "runs": 483,
    "lifts": 41,
+   "handDrawn": 0,
    "coverage": {
     "listed": 349,
     "onMap": 333,
@@ -216,6 +215,7 @@
    "built": "2026-12-02T04:13:24.090Z",
    "runs": 380,
    "lifts": 34,
+   "handDrawn": 0,
    "coverage": {
     "listed": 234,
     "onMap": 228,
@@ -254,6 +254,7 @@
    "built": "2026-12-02T04:14:10.187Z",
    "runs": 182,
    "lifts": 13,
+   "handDrawn": 0,
    "coverage": {
     "listed": 121,
     "onMap": 118,
@@ -297,6 +298,7 @@
    "built": "2026-12-02T04:14:45.874Z",
    "runs": 219,
    "lifts": 15,
+   "handDrawn": 0,
    "coverage": {
     "listed": 150,
     "onMap": 130,
@@ -404,6 +406,7 @@
    "built": "2026-12-02T04:15:10.288Z",
    "runs": 42,
    "lifts": 6,
+   "handDrawn": 0,
    "coverage": {
     "listed": 41,
     "onMap": 38,
@@ -424,6 +427,7 @@
    "built": "2026-12-02T04:15:32.111Z",
    "runs": 61,
    "lifts": 6,
+   "handDrawn": 0,
    "coverage": {
     "listed": 48,
     "onMap": 42,
@@ -451,6 +455,7 @@
    "built": "2026-12-02T04:15:56.022Z",
    "runs": 51,
    "lifts": 4,
+   "handDrawn": 0,
    "coverage": {
     "listed": 38,
     "onMap": 24,
@@ -497,6 +502,7 @@
    "built": "2026-12-02T04:22:24.260Z",
    "runs": 95,
    "lifts": 10,
+   "handDrawn": 0,
    "coverage": {
     "listed": 88,
     "onMap": 81,
@@ -525,6 +531,7 @@
    "built": "2026-12-02T04:22:50.460Z",
    "runs": 76,
    "lifts": 13,
+   "handDrawn": 0,
    "coverage": {
     "listed": 72,
     "onMap": 64,
@@ -547,6 +554,7 @@
    "built": "2026-12-02T04:23:26.592Z",
    "runs": 44,
    "lifts": 6,
+   "handDrawn": 0,
    "coverage": {
     "listed": 46,
     "onMap": 35,
