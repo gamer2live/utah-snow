@@ -1,0 +1,119 @@
+{
+ "_about": "Runs drawn by hand where OpenStreetMap has no line. 'add' = new line (lon,lat points, top to bottom) placed from the resort's trail map and aerial photos, so positions are approximate. 'name' = gives a name to an unnamed OpenStreetMap line passing within 40 m of 'near'.",
+ "brighton": {
+  "add": [
+   {
+    "name": "Clark's Roost",
+    "d": "expert",
+    "g": [
+     [
+      -111.56227,
+      40.58945
+     ],
+     [
+      -111.56313,
+      40.58969
+     ],
+     [
+      -111.56403,
+      40.59
+     ],
+     [
+      -111.5649,
+      40.59022
+     ],
+     [
+      -111.56552,
+      40.59028
+     ]
+    ]
+   },
+   {
+    "name": "Sawbuck",
+    "d": "expert",
+    "g": [
+     [
+      -111.57035,
+      40.58319
+     ],
+     [
+      -111.57084,
+      40.58384
+     ],
+     [
+      -111.57136,
+      40.58453
+     ],
+     [
+      -111.5719,
+      40.58527
+     ]
+    ]
+   },
+   {
+    "name": "Snake Bowl",
+    "d": "expert",
+    "g": [
+     [
+      -111.57102,
+      40.58267
+     ],
+     [
+      -111.5719,
+      40.58281
+     ],
+     [
+      -111.57271,
+      40.58308
+     ],
+     [
+      -111.57325,
+      40.58348
+     ],
+     [
+      -111.57347,
+      40.58375
+     ]
+    ]
+   },
+   {
+    "name": "Shoulder",
+    "d": "intermediate",
+    "g": [
+     [
+      -111.57846,
+      40.59051
+     ],
+     [
+      -111.57942,
+      40.59091
+     ],
+     [
+      -111.58015,
+      40.5919
+     ],
+     [
+      -111.58073,
+      40.59318
+     ]
+    ]
+   }
+  ],
+  "name": [
+   {
+    "name": "Explorer Main",
+    "near": [
+     -111.58138,
+     40.59793
+    ]
+   },
+   {
+    "name": "Simon's Way",
+    "near": [
+     -111.58218,
+     40.59807
+    ]
+   }
+  ]
+ }
+}
