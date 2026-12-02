@@ -949,9 +949,19 @@ async function loadIndex(){
   const day=SU.statusDay(Date.now());if(M.idx&&M.idx.day===day)return M.idx;
   const c=await SU.SDB.get('osmidx');if(c&&c.day===day)return M.idx=c;
   try{const get=u=>fetch(DATA_URL+u+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
-    const [index,aliases]=await Promise.all([get('osm/index.json'),get('aliases.json')]);
-    if(index){M.idx={day,index,aliases:aliases||{}};SU.SDB.set('osmidx',M.idx);return M.idx;}}catch(e){}
+    const [index,aliases,extras]=await Promise.all([get('osm/index.json'),get('aliases.json'),get('runs-extra.json')]);
+    if(index){M.idx={day,index,aliases:aliases||{},extras:extras||{}};SU.SDB.set('osmidx',M.idx);return M.idx;}}catch(e){}
   return M.idx=c||{day:null,index:null,aliases:{}};
+}
+// Runs added by hand from the resort's trail map (docs/data/runs-extra.json) where OpenStreetMap has no line,
+// plus names for unnamed lines. Same rule as applyExtras() in maps.mjs.
+function withExtras(id,data){
+  const x=M.idx&&M.idx.extras&&M.idx.extras[id];if(!x||!data)return data;
+  const trails=data.trails.map(t=>({...t})),kx=Math.cos(data.bb[1]*DEG);
+  const dist=(g,p)=>{let d=1e9;for(const [a,b] of g)d=Math.min(d,Math.hypot((a-p[0])*kx,b-p[1]));return d*111000;};
+  for(const n of x.name||[]){let best=null,bd=40;for(const t of trails)if(!t.name){const d=dist(t.g,n.near);if(d<bd){bd=d;best=t;}}if(best)best.name=n.name;}
+  for(const a of x.add||[])trails.push({name:a.name,d:a.d,g:a.g,hand:true});
+  return {...data,trails};
 }
 async function loadOSM(r,update){
   const key='osm.'+r.id;
@@ -1148,7 +1158,7 @@ function setLayers(sm,ver){
     return st?findStatus(st.trails,t.name,st.alias):null;};
   const tf=o.trails.map((t,i)=>{const ts=trailSnow(sm,t),so=pick(t),ss=st&&st.fresh?so:null,d=so&&DIFF[so.difficulty]?so.difficulty:t.d,dc=(DIFF[d]||['#7a8694','Unrated'])[0],cc=colorFor(ts?ts.snow:0);
     if(so)for(const v of so.all||[so]){const k=norm(v.name);if(!M.runIdx.has(k))M.runIdx.set(k,[]);M.runIdx.get(k).push(i);}
-    return {type:'Feature',id:i,geometry:{type:'LineString',coordinates:t.g},properties:{name:so?so.name:(t.name||'Unnamed run'),d,dc,sc:cc?hex(cc):'#9aa7b5',snow:ts?ts.snow:0,wind:ts?ts.wind:1,open:ss?(ss.open?1:0):-1,groomed:ss&&ss.groomed?1:0,listed:st&&st.has?(so?1:0):-1}};});
+    return {type:'Feature',id:i,geometry:{type:'LineString',coordinates:t.g},properties:{name:so?so.name:(t.name||'Unnamed run'),d,dc,sc:cc?hex(cc):'#9aa7b5',snow:ts?ts.snow:0,wind:ts?ts.wind:1,open:ss?(ss.open?1:0):-1,groomed:ss&&ss.groomed?1:0,listed:st&&st.has?(so?1:0):-1,hand:t.hand?1:0}};});
   const SURF=['magic_carpet','platter','drag_lift','t-bar','j-bar','rope_tow','mixed_lift'];
   const lf=o.lifts.map(l=>{const ss=findStatus(st&&st.lifts,l.name,st&&st.alias);const s=ss?ss.status.toLowerCase():'';
     const state=!ss||!st.fresh?'unknown':s==='open'?'open':s==='hold'||s==='scheduled'?'hold':'closed';
@@ -1174,7 +1184,7 @@ function hoverLayers(ids){
   const map=M.map;if(!M.popup)M.popup=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:10,className:'mpop'});
   const show=e=>{const f=e.features&&e.features[0];if(!f)return;map.getCanvas().style.cursor='pointer';const p=f.properties;
     const html=f.layer.id.startsWith('ll-')?'<b>'+esc(p.name)+'</b><br>Lift · '+esc(p.state==='unknown'?'status not live':p.raw)
-      :'<b>'+esc(p.name)+'</b><br>'+esc((DIFF[p.d]||['','Unrated'])[1])+(f.layer.id==='tl-'+(M.resort&&M.resort.id)?' · '+fmt(+p.snow)+'″ forecast'+(+p.wind>1.12?' · wind-loaded':+p.wind<0.9?' · wind-scoured':''):'')+(+p.open===1?'<br>Open'+(+p.groomed===1?' · groomed':''):+p.open===0?'<br>Closed today':'')+(+p.listed===0&&p.name!=='Unnamed run'?'<br><small>Not on the resort’s run list</small>':'');
+      :'<b>'+esc(p.name)+'</b><br>'+esc((DIFF[p.d]||['','Unrated'])[1])+(f.layer.id==='tl-'+(M.resort&&M.resort.id)?' · '+fmt(+p.snow)+'″ forecast'+(+p.wind>1.12?' · wind-loaded':+p.wind<0.9?' · wind-scoured':''):'')+(+p.open===1?'<br>Open'+(+p.groomed===1?' · groomed':''):+p.open===0?'<br>Closed today':'')+(+p.listed===0&&p.name!=='Unnamed run'?'<br><small>Not on the resort’s run list</small>':'')+(+p.hand===1?'<br><small>Drawn from the resort’s trail map: position approximate</small>':'');
     M.popup.setLngLat(e.lngLat).setHTML(html).addTo(map);};
   for(const id of ids){map.on('mousemove',id,show);map.on('click',id,show);map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';M.popup.remove();});}
 }
@@ -1322,7 +1332,7 @@ async function show(id,refreshFc){
     msg('Loading terrain, trails and lifts for '+r.name+'…');
     const map=initMap();await ready(map);
     const fcP=loadForecast(r,refreshFc);fcP.catch(()=>{});
-    await loadIndex();const osm=await loadOSM(r);if(tk!==M.token)return;M.osm=osm;msg('Painting the forecast onto '+r.name+'…');
+    await loadIndex();const osm=withExtras(r.id,await loadOSM(r));if(tk!==M.token)return;M.osm=osm;msg('Painting the forecast onto '+r.name+'…');
     const [dem]=await Promise.all([loadDEM(osm.bb),fcP]);if(tk!==M.token)return;
     M.dem=dem;
     msg('');draw();renderBadges();M.map.fire('zoom');
