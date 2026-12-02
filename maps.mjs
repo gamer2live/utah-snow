@@ -58,7 +58,7 @@ export async function buildResort(r) {
       const p = g[i]; x0 = Math.min(x0, p.lon); x1 = Math.max(x1, p.lon); y0 = Math.min(y0, p.lat); y1 = Math.max(y1, p.lat);
       if (i) segs.push([g[i - 1].lon, g[i - 1].lat, p.lon, p.lat]);
     }
-    polys.push({ name: (t.name || '').toLowerCase(), bb: [x0, y0, x1, y1], segs, area: (x1 - x0) * (y1 - y0) });
+    polys.push({ name: (t.name || '').toLowerCase(), bb: [x0, y0, x1, y1], segs, rings, area: (x1 - x0) * (y1 - y0) });
   }
   let ours = polys.filter(p => r.keys.some(k => p.name.includes(k)));
   if (!ours.length) {
@@ -85,15 +85,22 @@ export async function buildResort(r) {
   };
   const mine = g => !ours.length || oursSet.has(owner(g));
   const line = g => g && g.length > 1 ? g.map(p => [+p.lon.toFixed(5), +p.lat.toFixed(5)]) : null;
-  const trails = [], lifts = [];
+  const trails = [], lifts = [], areas = [];
   for (const e of j.elements || []) {
     const t = e.tags || {};
+    // Piste areas (open bowls, glades) drawn as filled shapes, like a printed trail map.
+    if (e.type === 'way' && t['piste:type'] === 'downhill' && t.area === 'yes' && e.geometry && e.geometry.length > 3 && mine(e.geometry)) {
+      areas.push({ name: t.name || t['piste:name'] || '', d: t['piste:difficulty'] || 'unknown', glade: t.gladed === 'yes' || /glade|tree|backcountry/i.test(t['piste:grooming'] || ''), g: line(e.geometry) });
+      continue;
+    }
     if (t.aerialway) { if (['pylon', 'station', 'goods', 'zip_line'].includes(t.aerialway)) continue; if (e.geometry && e.geometry.length > 1 && mine(e.geometry)) lifts.push({ name: t.name || 'Unnamed lift', type: t.aerialway, g: line(e.geometry) }); continue; }
     const d = t['piste:difficulty'] || 'unknown', nm = t.name || t['piste:name'] || '';
     if (e.type === 'way') { if (e.geometry && e.geometry.length > 1 && t.area !== 'yes' && mine(e.geometry)) trails.push({ name: nm, d, g: line(e.geometry), glade: /glade|tree/i.test(t['piste:grooming'] || '') }); }
     else if (e.members) for (const mb of e.members) { if (mb.type === 'way' && mb.geometry && mb.geometry.length > 1 && mine(mb.geometry)) trails.push({ name: nm, d, g: line(mb.geometry), glade: false }); }
   }
-  return { bb: bb.map(v => +v.toFixed(5)), trails, lifts };
+  // Ski area boundary, for the dashed outline in the mountain view.
+  const bnd = ours.flatMap(p => p.rings.map(g => line(g)));
+  return { bb: bb.map(v => +v.toFixed(5)), trails, lifts, areas, bnd };
 }
 
 // ---------- How well the map matches each resort's own run and lift list ----------
