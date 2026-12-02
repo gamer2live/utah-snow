@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-02T18:46:53.705Z",
+ "generated": "2026-12-02T19:17:55.143Z",
  "resorts": {
   "alta": {
-   "built": "2026-12-02T18:18:58.556Z",
+   "built": "2026-12-02T18:58:38.134Z",
    "runs": 127,
    "lifts": 11,
    "handDrawn": 0,
@@ -43,7 +43,7 @@
    }
   },
   "snowbird": {
-   "built": "2026-12-02T18:19:54.076Z",
+   "built": "2026-12-02T18:58:57.396Z",
    "runs": 242,
    "lifts": 14,
    "handDrawn": 0,
@@ -101,7 +101,7 @@
    }
   },
   "brighton": {
-   "built": "2026-12-02T18:20:57.252Z",
+   "built": "2026-12-02T18:59:22.122Z",
    "runs": 93,
    "lifts": 8,
    "handDrawn": 4,
@@ -141,7 +141,7 @@
    }
   },
   "solitude": {
-   "built": "2026-12-02T18:23:19.691Z",
+   "built": "2026-12-02T18:59:45.181Z",
    "runs": 89,
    "lifts": 9,
    "handDrawn": 0,
@@ -166,7 +166,7 @@
    }
   },
   "pcm": {
-   "built": "2026-12-02T18:23:43.016Z",
+   "built": "2026-12-02T19:02:06.496Z",
    "runs": 483,
    "lifts": 41,
    "handDrawn": 0,
@@ -212,35 +212,27 @@
    }
   },
   "deervalley": {
-   "built": "2026-12-02T18:23:56.676Z",
-   "runs": 369,
-   "lifts": 33,
+   "built": "2026-12-02T19:04:27.500Z",
+   "runs": 380,
+   "lifts": 34,
    "handDrawn": 0,
    "coverage": {
     "listed": 234,
-    "onMap": 220,
+    "onMap": 228,
     "missing": [
-     "Kebob",
      "Ottobahn",
      "Short Line",
      "DT's Trees",
      "Four Ply",
      "Gumby Glade",
-     "Deertrail",
-     "Conflict",
-     "Eclipse",
-     "Euclid",
-     "Hill Yeah (Lower)",
-     "Hill Yeah (Upper)",
-     "Olympia",
-     "Roaring Lion"
+     "Deertrail"
     ],
     "liftsListed": 33,
     "liftsMissing": [
-     "East Village Gondola Mid Station",
-     "Hail Peak Express"
+     "East Village Gondola Mid Station"
     ],
     "notListed": [
+     "Daly Runout",
      "Keetly",
      "Race Course",
      "Lower Lily",
@@ -253,14 +245,13 @@
      "Town Hall Loop",
      "Lost Fawn",
      "T&G",
-     "Kabob",
      "Silver Age",
      "American Flag"
     ]
    }
   },
   "snowbasin": {
-   "built": "2026-12-02T18:26:37.707Z",
+   "built": "2026-12-02T19:05:05.339Z",
    "runs": 182,
    "lifts": 13,
    "handDrawn": 0,
@@ -304,7 +295,7 @@
    }
   },
   "powmow": {
-   "built": "2026-12-02T04:14:45.874Z",
+   "built": "2026-12-02T19:07:45.030Z",
    "runs": 219,
    "lifts": 15,
    "handDrawn": 0,
@@ -412,7 +403,7 @@
    }
   },
   "nordic": {
-   "built": "2026-12-02T18:35:53.831Z",
+   "built": "2026-12-02T19:10:17.881Z",
    "runs": 42,
    "lifts": 6,
    "handDrawn": 0,
@@ -433,7 +424,7 @@
    }
   },
   "beaver": {
-   "built": "2026-12-02T18:40:10.127Z",
+   "built": "2026-12-02T19:12:30.717Z",
    "runs": 61,
    "lifts": 6,
    "handDrawn": 0,
@@ -461,7 +452,7 @@
    }
   },
   "cherry": {
-   "built": "2026-12-02T18:41:15.796Z",
+   "built": "2026-12-02T19:14:50.441Z",
    "runs": 51,
    "lifts": 4,
    "handDrawn": 0,
@@ -508,7 +499,7 @@
    }
   },
   "sundance": {
-   "built": "2026-12-02T18:42:02.701Z",
+   "built": "2026-12-02T19:15:16.588Z",
    "runs": 95,
    "lifts": 10,
    "handDrawn": 0,
@@ -537,7 +528,7 @@
    }
   },
   "brianhead": {
-   "built": "2026-12-02T18:44:25.497Z",
+   "built": "2026-12-02T19:15:37.883Z",
    "runs": 76,
    "lifts": 13,
    "handDrawn": 0,
@@ -560,7 +551,7 @@
    }
   },
   "eagle": {
-   "built": "2026-12-02T18:46:50.545Z",
+   "built": "2026-12-02T19:17:52.020Z",
    "runs": 44,
    "lifts": 6,
    "handDrawn": 0,
