@@ -464,7 +464,8 @@ async function fetchModel(m,pts){
       elevation:pts.map(r=>Math.round(r.elevM)).join(','),hourly:vars,models:id,
       timezone:'America/Denver',forecast_days:'10',wind_speed_unit:'ms'});
     try{
-      const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p,{cache:'no-store'});
+      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
+      const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p,{cache:'no-store',signal:ctl.signal}).catch(e=>{throw Object.assign(new Error('the forecast service isn’t answering'),{fatal:true});}).finally(()=>clearTimeout(tm));
       if(r.status===429)throw await limitError(r);
       const j=await r.json();
       if(!r.ok||j.error){last=new Error(j.reason||('HTTP '+r.status));continue;}
@@ -1191,6 +1192,8 @@ function hoverLayers(ids){
 
 // ---------- Side panel ----------
 const compass=d=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(d/22.5)%16];
+// Stand-in when the forecast couldn't be loaded: no snow anywhere, so the map shows runs and lifts only.
+function noForecast(){return {none:true,bands:bands(M.resort).map(z=>({z,snow:0,water:0,rain:0,u:0,v:0})),spd:0,from:0,to:180};}
 function renderSide(sm){
   const r=M.resort,win={24:'next 24 hours',72:'next 3 days',120:'next 5 days',240:'next 10 days'}[S.win];
   const mx=Math.max(1,...sm.bands.map(b=>b.snow));
@@ -1220,7 +1223,9 @@ function renderSide(sm){
     lifts.sort((x,y)=>(x.state==='unknown')-(y.state==='unknown'));
     $('mLifts').innerHTML=lifts.map(l=>'<li><span class="ls '+l.state+'"></span><span class="rnm">'+esc(l.name)+'</span><small>'+esc(l.state==='unknown'?'':l.raw)+'</small></li>').join('');
   }
-  $('mSub').textContent=r.region+' · '+r.base.toLocaleString()+'–'+r.top.toLocaleString()+' ft · Powder Blend, '+win+' · '+M.osm.trails.length+' run segments, '+M.osm.lifts.length+' lifts mapped · Forecast from '+SU.stamp(M.fc.at||Date.now())+' ('+SU.ago(M.fc.at||Date.now())+')';
+  $('mSub').textContent=r.region+' · '+r.base.toLocaleString()+'–'+r.top.toLocaleString()+' ft · '+M.osm.trails.length+' run segments, '+M.osm.lifts.length+' lifts mapped · '
+    +(sm.none?'Forecast not loaded ('+(M.fcErr||'try Refresh this mountain')+'), so runs and lifts are shown without snow':'Powder Blend, '+win+' · Forecast from '+SU.stamp(M.fc.at||Date.now())+' ('+SU.ago(M.fc.at||Date.now())+')');
+  if(sm.none){$('mBands').innerHTML='<p class="note" style="margin:0">No forecast loaded yet.</p>';$('mWind').innerHTML='<p class="note" style="margin:0">No forecast loaded yet.</p>';$('mRuns').innerHTML='<li>No forecast loaded yet.</li>';}
   $('mNote').textContent=st&&st.fresh?'From '+st.source+', checked '+when(st.at)+' (checked once a day at 9 AM). Faded runs on the map are closed. '+suLine
     :st&&st.has?'Today’s 9 AM check from '+st.source+' hasn’t come in yet (last check '+(st.at?when(st.at):'unknown')+'), so lifts aren’t shown as open or closed. '+suLine
     :(suLine?suLine+' Lift-by-lift status for '+r.name+' isn’t available yet.':'Lift-by-lift status for '+r.name+' isn’t available yet.');
@@ -1331,9 +1336,10 @@ async function show(id,refreshFc){
   try{
     msg('Loading terrain, trails and lifts for '+r.name+'…');
     const map=initMap();await ready(map);
-    const fcP=loadForecast(r,refreshFc);fcP.catch(()=>{});
+    M.fcErr=null;const fcP=loadForecast(r,refreshFc);fcP.catch(()=>{});
     await loadIndex();const osm=withExtras(r.id,await loadOSM(r));if(tk!==M.token)return;M.osm=osm;msg('Painting the forecast onto '+r.name+'…');
-    const [dem]=await Promise.all([loadDEM(osm.bb),fcP]);if(tk!==M.token)return;
+    // Runs, lifts and terrain don't need the forecast: if the weather service is down, show them without snow.
+    const [dem]=await Promise.all([loadDEM(osm.bb),fcP.catch(e=>{M.fcErr=e.message||String(e);})]);if(tk!==M.token)return;
     M.dem=dem;
     msg('');draw();renderBadges();M.map.fire('zoom');
     const b=osm.bb,br=bearingUphill(),cam=map.cameraForBounds([[b[0],b[1]],[b[2],b[3]]],{padding:20,bearing:br})||{};
@@ -1341,8 +1347,9 @@ async function show(id,refreshFc){
   }catch(e){if(tk===M.token)msg('Couldn’t load the mountain: '+(e.message||e));}
 }
 function draw(){
-  if(!M.dem||!M.fc||!M.osm)return;
-  M.status=statusFor(M.resort);const sm=summarize(M.fc);M.sm=sm;setLayers(sm,paint(sm));renderSide(sm);
+  if(!M.dem||!M.osm)return;
+  const fc=M.fc&&M.fc.id===M.resort.id?M.fc:null;
+  M.status=statusFor(M.resort);const sm=fc?summarize(fc):noForecast();M.sm=sm;setLayers(sm,paint(sm));renderSide(sm);
   for(const b of $('mWin').children)b.setAttribute('aria-pressed',b.dataset.w===S.win);
 }
 function setMode(m){M.mode=m;for(const b of $('mMode').children)b.setAttribute('aria-pressed',b.dataset.mode===m);
