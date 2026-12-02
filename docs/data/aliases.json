@@ -1,7 +1,53 @@
 {
  "_about": "Name fixes for the mountain view: for each resort, the run or lift name the resort uses -> the name on the OpenStreetMap line. Only needed when the two are too different to match on their own.",
  "alta": {
-  "trails": {},
+  "trails": {
+   "3 Bears": "Three Bears"
+  },
+  "lifts": {}
+ },
+ "snowbird": {
+  "trails": {
+   "W. 2nd Short": "West 2nd Short"
+  },
+  "lifts": {}
+ },
+ "solitude": {
+  "trails": {
+   "Serenity Lower": "Serenity/F.I.S.",
+   "Serenity Upper": "Serenity/F.I.S."
+  },
+  "lifts": {}
+ },
+ "pcm": {
+  "trails": {
+   "One Hundred Turns": "100 turns",
+   "OO2": "002"
+  },
+  "lifts": {}
+ },
+ "snowbasin": {
+  "trails": {
+   "Mt. Ogden Bowl Road": "Mt. Ogden Road"
+  },
+  "lifts": {}
+ },
+ "nordic": {
+  "trails": {
+   "Ray's": "Raays"
+  },
+  "lifts": {}
+ },
+ "sundance": {
+  "trails": {
+   "Jamie's Run": "Jaime's"
+  },
+  "lifts": {}
+ },
+ "eagle": {
+  "trails": {
+   "Black Diamonds Pass": "Black Daimaonds Pass"
+  },
   "lifts": {}
  }
 }
