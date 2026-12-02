@@ -124,14 +124,26 @@ export function coverage(map, detail, alias = {}) {
   const extra = [...new Set(map.trails.map(t => t.name).filter(n => n && !findIn(resortKeys, n)))];
   return { listed: seen.size, onMap, missing, liftsListed: (detail.lifts || []).length, liftsMissing, notListed: extra.slice(0, 80) };
 }
+// Hand-drawn runs (docs/data/runs-extra.json): new lines where OpenStreetMap has none, and names for unnamed lines.
+// The app applies the same file, so the match report counts them.
+export function applyExtras(m, x) {
+  if (!x) return m;
+  const trails = m.trails.map(t => ({ ...t })), kx = Math.cos(m.bb[1] * Math.PI / 180);
+  const dist = (g, p) => { let d = 1e9; for (const [a, b] of g) d = Math.min(d, Math.hypot((a - p[0]) * kx, b - p[1])); return d * 111000; };
+  for (const n of x.name || []) { let best = null, bd = 40; for (const t of trails) if (!t.name) { const d = dist(t.g, n.near); if (d < bd) { bd = d; best = t; } } if (best) best.name = n.name; }
+  for (const a of x.add || []) trails.push({ name: a.name, d: a.d, g: a.g, hand: true });
+  return { ...m, trails };
+}
 async function writeIndex() {
-  let status = null, aliases = {};
+  let status = null, aliases = {}, extras = {};
+  try { extras = JSON.parse(await readFile(new URL('../runs-extra.json', OUT), 'utf8')); } catch {}
   try { status = JSON.parse(await readFile(new URL('../status.json', OUT), 'utf8')); } catch {}
   try { aliases = JSON.parse(await readFile(new URL('../aliases.json', OUT), 'utf8')); } catch {}
   const index = { generated: new Date().toISOString(), resorts: {} };
   for (const r of RESORTS) {
     let m = null; try { m = JSON.parse(await readFile(new URL(`${r.id}.json`, OUT), 'utf8')); } catch { continue; }
-    const e = index.resorts[r.id] = { built: m.built, runs: m.trails.length, lifts: m.lifts.length };
+    m = applyExtras(m, extras[r.id]);
+    const e = index.resorts[r.id] = { built: m.built, runs: m.trails.length, lifts: m.lifts.length, handDrawn: m.trails.filter(t => t.hand).length };
     const d = status && status.resorts && status.resorts[r.id] && status.resorts[r.id].detail;
     if (d) e.coverage = coverage(m, d, Object.assign({}, aliases[r.id] && aliases[r.id].trails, aliases[r.id] && aliases[r.id].lifts));
   }

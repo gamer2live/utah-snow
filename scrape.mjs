@@ -67,7 +67,7 @@ export function parseReportPal(j) {
   return {
     updated: j.liftsUpdated || j.updated || null,
     lifts: areas.flatMap(a => arr(a.lifts && a.lifts.lift)).map(l => ({ name: l.name, status: st(l.status), hours: l.openTime && l.closeTime ? `${l.openTime}–${l.closeTime}` : null, wait: num(l.skierWaitTime) })),
-    trails: areas.flatMap(a => arr(a.trails && a.trails.trail)).map(t => ({ name: t.name, status: st(t.status), groomed: !!t.groomed, difficulty: diff(t.difficulty) }))
+    trails: areas.flatMap(a => arr(a.trails && a.trails.trail).map(t => ({ name: t.name, status: st(t.status), groomed: !!t.groomed, difficulty: diff(t.difficulty), area: a.name || null })))
   };
 }
 export function parseSnowbird(j) {
