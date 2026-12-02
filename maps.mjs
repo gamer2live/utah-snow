@@ -96,10 +96,51 @@ export async function buildResort(r) {
   return { bb: bb.map(v => +v.toFixed(5)), trails, lifts };
 }
 
+// ---------- How well the map matches each resort's own run and lift list ----------
+// Same rules as the app: names are compared after dropping words like "lift" or "run", then by containment,
+// then by a close spelling. docs/data/aliases.json maps a resort's name to the OpenStreetMap name when they differ.
+export const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/\bmtn\.?/g, 'mountain').replace(/ninety-?\s*nine\s*90/g, '9990').replace(/\b(the|lift|chair|chairlift|express|quad|triple|double|six|6-pack|high-speed|gondola|tram|run|trail)\b/g, '').replace(/[^a-z0-9]/g, '');
+function editDist(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[b.length]; }
+export function findIn(keys, name) {
+  const n = norm(name); if (!n) return null; if (keys.has(n)) return n;
+  for (const k of keys) if (k.length > 3 && (k.includes(n) || n.includes(k))) return k;
+  if (n.length >= 6) { let best = null, bd = 9; for (const k of keys) { const d = editDist(n, k); if (d < bd) { bd = d; best = k; } } if (bd <= (n.length >= 9 ? 2 : 1)) return best; }
+  return null;
+}
+export function coverage(map, detail, alias = {}) {
+  const tk = new Set(map.trails.map(t => norm(t.name)).filter(Boolean)), lk = new Set(map.lifts.map(l => norm(l.name)).filter(Boolean));
+  const seen = new Set(), missing = [], liftsMissing = [];
+  let onMap = 0;
+  for (const t of detail.trails || []) {
+    const n = norm(t.name); if (!n || seen.has(n)) continue; seen.add(n);
+    if (findIn(tk, alias[t.name] || t.name)) onMap++; else missing.push(t.name);
+  }
+  for (const l of detail.lifts || []) if (!findIn(lk, alias[l.name] || l.name)) liftsMissing.push(l.name);
+  const resortKeys = new Set([...seen, ...Object.values(alias).map(norm)]);
+  const extra = [...new Set(map.trails.map(t => t.name).filter(n => n && !findIn(resortKeys, n)))];
+  return { listed: seen.size, onMap, missing, liftsListed: (detail.lifts || []).length, liftsMissing, notListed: extra.slice(0, 80) };
+}
+async function writeIndex() {
+  let status = null, aliases = {};
+  try { status = JSON.parse(await readFile(new URL('../status.json', OUT), 'utf8')); } catch {}
+  try { aliases = JSON.parse(await readFile(new URL('../aliases.json', OUT), 'utf8')); } catch {}
+  const index = { generated: new Date().toISOString(), resorts: {} };
+  for (const r of RESORTS) {
+    let m = null; try { m = JSON.parse(await readFile(new URL(`${r.id}.json`, OUT), 'utf8')); } catch { continue; }
+    const e = index.resorts[r.id] = { built: m.built, runs: m.trails.length, lifts: m.lifts.length };
+    const d = status && status.resorts && status.resorts[r.id] && status.resorts[r.id].detail;
+    if (d) e.coverage = coverage(m, d, Object.assign({}, aliases[r.id] && aliases[r.id].trails, aliases[r.id] && aliases[r.id].lifts));
+  }
+  await writeFile(new URL('index.json', OUT), JSON.stringify(index, null, 1));
+  for (const [id, e] of Object.entries(index.resorts)) if (e.coverage) console.log(`${id}: ${e.coverage.onMap}/${e.coverage.listed} of the resort's runs on the map; lifts missing: ${e.coverage.liftsMissing.join(', ') || 'none'}`);
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true });
   // --weekly: rebuild a resort only when its saved map is 6 or more days old (the daily job calls it this way).
+  // --index: only recompute docs/data/osm/index.json (map dates and how well each map matches the resort's list).
   const args = process.argv.slice(2), weekly = args.includes('--weekly'), only = args.filter(a => !a.startsWith('--')), problems = [];
+  if (args.includes('--index')) return writeIndex();
   for (const r of RESORTS) {
     if (only.length && !only.includes(r.id)) continue;
     const file = new URL(`${r.id}.json`, OUT);
@@ -115,6 +156,7 @@ async function main() {
     } catch (e) { problems.push(`${r.id}: ${e.message}`); console.error(`${r.id}: ${e.message}`); }
     await sleep(6000);
   }
+  await writeIndex();
   if (problems.length && problems.length === (only.length || RESORTS.length)) process.exit(1);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main();
