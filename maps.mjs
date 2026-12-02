@@ -103,8 +103,12 @@ export const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036
 function editDist(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[b.length]; }
 export function findIn(keys, name) {
   const n = norm(name); if (!n) return null; if (keys.has(n)) return n;
-  for (const k of keys) if (k.length > 3 && (k.includes(n) || n.includes(k))) return k;
-  if (n.length >= 6) { let best = null, bd = 9; for (const k of keys) { const d = editDist(n, k); if (d < bd) { bd = d; best = k; } } if (bd <= (n.length >= 9 ? 2 : 1)) return best; }
+  // One name inside the other ("Rumble" / "Rumble Upper"): prefer a shared start, then the closest length,
+  // so "Rumble" doesn't land on "Grumble Upper".
+  let best = null, bs = 1e9;
+  for (const k of keys) if (k.length > 3 && (k.includes(n) || n.includes(k))) { const sc = (k.startsWith(n) || n.startsWith(k) ? 0 : 100) + Math.abs(k.length - n.length); if (sc < bs) { bs = sc; best = k; } }
+  if (best) return best;
+  if (n.length >= 6) { let bd = 9; for (const k of keys) { const d = editDist(n, k); if (d < bd) { bd = d; best = k; } } if (bd <= (n.length >= 9 ? 2 : 1)) return best; }
   return null;
 }
 export function coverage(map, detail, alias = {}) {
