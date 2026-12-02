@@ -90,7 +90,7 @@ export async function buildResort(r) {
     const t = e.tags || {};
     // Piste areas (open bowls, glades) drawn as filled shapes, like a printed trail map.
     if (e.type === 'way' && t['piste:type'] === 'downhill' && t.area === 'yes' && e.geometry && e.geometry.length > 3 && mine(e.geometry)) {
-      areas.push({ name: t.name || t['piste:name'] || '', d: t['piste:difficulty'] || 'unknown', glade: t.gladed === 'yes' || /glade|tree/i.test((t['piste:grooming'] || '') + ' ' + (t.name || '')), g: line(e.geometry) });
+      areas.push({ name: t.name || t['piste:name'] || '', d: t['piste:difficulty'] || 'unknown', glade: t.gladed === 'yes' || /glade|tree|backcountry/i.test(t['piste:grooming'] || ''), g: line(e.geometry) });
       continue;
     }
     if (t.aerialway) { if (['pylon', 'station', 'goods', 'zip_line'].includes(t.aerialway)) continue; if (e.geometry && e.geometry.length > 1 && mine(e.geometry)) lifts.push({ name: t.name || 'Unnamed lift', type: t.aerialway, g: line(e.geometry) }); continue; }
