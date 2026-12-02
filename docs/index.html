@@ -1401,10 +1401,7 @@ async function show(id,refreshFc){
     M.dem=dem;
     msg('');draw();renderBadges();M.map.fire('zoom');
     const b=osm.bb,lu=liftUphill(osm),br=lu==null?bearingUphill():lu,cam=map.cameraForBounds([[b[0],b[1]],[b[2],b[3]]],{padding:20,bearing:br})||{};
-    // In 3D, aim a little uphill of the middle, so the base area isn't hidden behind the ridge nearest the camera.
-    let ctr=cam.center?maplibregl.LngLat.convert(cam.center).toArray():[(b[0]+b[2])/2,(b[1]+b[3])/2];
-    if(M.pitch){const k=Math.cos(ctr[1]*DEG),s=0.2*Math.min((b[2]-b[0])*k,b[3]-b[1]);ctr=[ctr[0]+Math.sin(br*DEG)*s/k,ctr[1]+Math.cos(br*DEG)*s];}
-    map.easeTo({center:ctr,zoom:(cam.zoom||13)+(M.pitch?0.75:0.25),bearing:br,pitch:M.pitch?58:0,duration:1400});
+    map.easeTo({center:cam.center,zoom:(cam.zoom||13)+(M.pitch?0.9:0.25),bearing:br,pitch:M.pitch?58:0,duration:1400});
   }catch(e){if(tk===M.token)msg('Couldn’t load the mountain: '+(e.message||e));}
 }
 function draw(){
