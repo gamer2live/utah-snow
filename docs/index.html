@@ -206,7 +206,7 @@ footer{border-top:1px solid var(--line)}
 .rlist .st{font-size:12px;font-weight:600;white-space:nowrap}.rlist .st.open{color:#4ade80}.rlist .st.closed{color:#f87171}.rlist .st.hold{color:#fbbf24}
 .rlist .nm{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
 .mlist small.nm{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
-.tmv{position:fixed;inset:0;z-index:50;background:rgba(5,9,14,.96);display:flex;flex-direction:column}
+.tmv{position:fixed;inset:0;z-index:50;background:#05090e;display:flex;flex-direction:column}
 .tmv[hidden]{display:none}
 .tmbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;color:#fff;flex-wrap:wrap}
 .tmbar b{font:600 22px "Barlow Condensed",sans-serif}.tmz{display:flex;gap:8px;align-items:center}.tmz a{color:#9fc6ff;font-size:14px;margin:0 6px}
@@ -1149,7 +1149,7 @@ function setLayers(sm,ver){
   else{
     map.addSource(T,{type:'geojson',data:{type:'FeatureCollection',features:tf}});
     map.addSource(L,{type:'geojson',data:{type:'FeatureCollection',features:lf}});
-    map.addLayer({id:'tc-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2.4,15,8],'line-opacity':0.95}});
+    map.addLayer({id:'tc-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2.1,15,6.2],'line-opacity':0.95}});
     map.addLayer({id:'tl-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','dc'],'line-width':['interpolate',['linear'],['zoom'],11,0.8,15,3.6],'line-opacity':['case',['==',['get','open'],0],0.3,1]}});
     map.addLayer({id:'lc-'+id,type:'line',source:L,paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2,15,5]}});
     map.addLayer({id:'ll-'+id,type:'line',source:L,paint:{'line-color':['get','lc'],'line-width':['interpolate',['linear'],['zoom'],11,1,15,2.4],'line-dasharray':[3,1]}});
@@ -1234,7 +1234,9 @@ function flyRun(k){
   let x0=180,y0=90,x1=-180,y1=-90,mid=null;
   for(const i of ids){const g=M.trailFeatures[i].geometry.coordinates;for(const [x,y] of g){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}if(!mid)mid=g[Math.floor(g.length/2)];}
   const p=M.trailFeatures[ids[0]].properties;
-  M.map.fitBounds([[x0,y0],[x1,y1]],{padding:90,maxZoom:15.5,pitch:M.pitch?55:0,bearing:M.map.getBearing(),duration:1000});
+  // Frame the run from a moderate tilt: a steep camera this close sits inside the 3D terrain and shows only slope.
+  const cam=M.map.cameraForBounds([[x0,y0],[x1,y1]],{padding:80,bearing:M.map.getBearing()});
+  M.map.easeTo({center:cam?cam.center:mid,zoom:Math.min(14.6,(cam&&cam.zoom)||14),pitch:M.pitch?45:0,bearing:M.map.getBearing(),duration:1000});
   M.popup.setLngLat(mid).setHTML('<b>'+esc(p.name)+'</b><br>'+esc((DIFF[p.d]||['','Unrated'])[1])+(+p.open===1?'<br>Open'+(+p.groomed===1?' · groomed':''):+p.open===0?'<br>Closed today':'')).addTo(M.map);
   if(innerWidth<900)$('mtn').scrollIntoView({behavior:'smooth',block:'center'});
 }
