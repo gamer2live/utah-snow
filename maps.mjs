@@ -27,20 +27,20 @@ export const RESORTS = [
 ];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Ask every server at once and take the first good answer: one busy server no longer holds up the whole build.
 async function overpass(q) {
   let last;
   for (let round = 0; round < 3; round++) {
-    for (const u of SERVERS) {
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 150000);
-      try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 100000);
+    try {
+      return await Promise.any(SERVERS.map(async u => {
         const r = await fetch(u, { method: 'POST', signal: ctl.signal, body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA } });
         if (!r.ok) throw new Error(`HTTP ${r.status} from ${u}`);
         const j = await r.json(); if (!j.elements) throw new Error('bad reply from ' + u);
         return j;
-      } catch (e) { last = e; } finally { clearTimeout(t); }
-      await sleep(3000);
-    }
-    await sleep(20000 * (round + 1));
+      }));
+    } catch (e) { last = e.errors ? e.errors[0] : e; } finally { clearTimeout(t); ctl.abort(); }
+    await sleep(15000 * (round + 1));
   }
   throw last;
 }
@@ -154,7 +154,7 @@ async function main() {
       await writeFile(file, JSON.stringify({ id: r.id, built: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL)', ...data }));
       console.log(`${r.id}: ${data.lifts.length} lifts, ${data.trails.length} run segments`);
     } catch (e) { problems.push(`${r.id}: ${e.message}`); console.error(`${r.id}: ${e.message}`); }
-    await sleep(6000);
+    await sleep(3000);
   }
   await writeIndex();
   if (problems.length && problems.length === (only.length || RESORTS.length)) process.exit(1);
