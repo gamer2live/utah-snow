@@ -967,11 +967,11 @@ function withExtras(id,data){
 }
 async function loadOSM(r,update){
   const key='osm.'+r.id;
-  if(!update){const c=await SU.SDB.get(key);if(c&&c.data){const ix=await loadIndex(),b=ix.index&&ix.index.resorts&&ix.index.resorts[r.id];
+  if(!update){const c=await SU.SDB.get(key);if(c&&c.data&&c.data.bnd){const ix=await loadIndex(),b=ix.index&&ix.index.resorts&&ix.index.resorts[r.id];
     if(!b||(c.built&&Date.parse(b.built)<=Date.parse(c.built)))return c.data;}}
   // Weekly prebuilt map from GitHub Actions: instant, and works when the public map servers are down.
   try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);const res=await fetch(OSM_URL+r.id+'.json',{signal:ctl.signal,cache:'no-cache'});clearTimeout(tm);
-    if(res.ok){const j=await res.json();if(j&&j.lifts&&j.trails&&(j.lifts.length||j.trails.length)){const data={bb:j.bb,trails:j.trails,lifts:j.lifts};await SU.SDB.set(key,{at:Date.now(),built:j.built,data});return data;}}}catch(e){}
+    if(res.ok){const j=await res.json();if(j&&j.lifts&&j.trails&&(j.lifts.length||j.trails.length)){const data={bb:j.bb,trails:j.trails,lifts:j.lifts,areas:j.areas||[],bnd:j.bnd||[]};await SU.SDB.set(key,{at:Date.now(),built:j.built,data});return data;}}}catch(e){}
   if(!update){const c=await SU.SDB.get(key);if(c&&c.data)return c.data;}
   const keys=NAME_KEY[r.id]||[r.name.toLowerCase()];
   const lu=await overpass('[out:json][timeout:60];nwr["landuse"="winter_sports"](around:9000,'+r.lat+','+r.lon+');out geom;');
@@ -1005,7 +1005,7 @@ async function loadOSM(r,update){
     if(e.type==='way'){if(e.geometry&&e.geometry.length>1&&t.area!=='yes'&&mine(e.geometry))trails.push({name:nm,d,g:line(e.geometry),glade:/glade|tree/i.test(t['piste:grooming']||'')});}
     else if(e.members)for(const mb of e.members){if(mb.type==='way'&&mb.geometry&&mb.geometry.length>1&&mine(mb.geometry))trails.push({name:nm,d,g:line(mb.geometry),glade:false});}
   }
-  const data={bb,trails,lifts};await SU.SDB.set(key,{at:Date.now(),data});return data;
+  const data={bb,trails,lifts,areas:[],bnd:[]};await SU.SDB.set(key,{at:Date.now(),data});return data;
 }
 function lon2x(lon,z){return (lon+180)/360*2**z;}
 function lat2y(lat,z){const s=Math.sin(lat*DEG);return (0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*2**z;}
