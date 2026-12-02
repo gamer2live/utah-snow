@@ -1,0 +1,649 @@
+{
+ "generated": "2026-12-02T04:23:29.720Z",
+ "resorts": {
+  "alta": {
+   "built": "2026-12-02T04:04:28.812Z",
+   "runs": 127,
+   "lifts": 11,
+   "coverage": {
+    "listed": 118,
+    "onMap": 100,
+    "missing": [
+     "Summer Road",
+     "3 Bears",
+     "East Castle",
+     "Castle Apron",
+     "Devil's Castle",
+     "Supreme Access",
+     "Glory Hole",
+     "Yellow Trail",
+     "East Greeley",
+     "Baldy Chutes",
+     "Nordic Ski Track - 3km",
+     "High Greeley",
+     "Greeley Bowl",
+     "Greeley Hill",
+     "Christmas Tree",
+     "West Rustler",
+     "Fred's Slot",
+     "Baldy Shoulder"
+    ],
+    "liftsListed": 5,
+    "liftsMissing": [],
+    "notListed": [
+     "Cecret Cutoff",
+     "Waldron's Way",
+     "Keyhole Gulch",
+     "Three Bears",
+     "Main Chute",
+     "Sugarloaf Connector",
+     "Erosion Gullies",
+     "Little Chute",
+     "Condo & Bypas Road Parking Access Ski Run"
+    ]
+   }
+  },
+  "snowbird": {
+   "built": "2026-12-02T04:05:12.098Z",
+   "runs": 242,
+   "lifts": 14,
+   "coverage": {
+    "listed": 150,
+    "onMap": 141,
+    "missing": [
+     "Condo Bypass",
+     "Fluffy Bunny",
+     "Gad Gully",
+     "Lower Tiger Tail",
+     "Mozzarella Bowl",
+     "Old Hollywood",
+     "Old Same Place",
+     "Route 2 Cliffs",
+     "W. 2nd Short"
+    ],
+    "liftsListed": 14,
+    "liftsMissing": [],
+    "notListed": [
+     "Gad Valley Road",
+     "Exit Gully",
+     "Gad 2 Return",
+     "Pearly Gates",
+     "Red Lens Line",
+     "Peruvian Gulch Trail",
+     "Big Mountain Trail",
+     "Figure 8 Bowl",
+     "High Saddle",
+     "The Fin",
+     "Low Saddle",
+     "Condo & Bypass Rd. Parking Access",
+     "High Ridge 3",
+     "Round the World Traverse",
+     "Regulator Gully",
+     "West 2nd Short",
+     "Figure 8 Gully",
+     "Peruvian Gulch Road",
+     "Center of Gravity",
+     "Fields of Glory",
+     "Gun Towers",
+     "White Rabbit",
+     "Mushroom Land",
+     "Sunday Saddle Road",
+     "Lautrenoe",
+     "Mount Baldy Trail",
+     "Defiance Ledge",
+     "Cliff Access",
+     "Pipeline Couloir",
+     "Suicide Chute",
+     "Niagra",
+     "Gheen Gully",
+     "The Back Door",
+     "Condo & Bypas Road Parking Access Ski Run",
+     "Dick Bass"
+    ]
+   }
+  },
+  "brighton": {
+   "built": "2026-12-02T04:09:33.266Z",
+   "runs": 89,
+   "lifts": 8,
+   "coverage": {
+    "listed": 76,
+    "onMap": 57,
+    "missing": [
+     "Mary Main",
+     "Explorer Main",
+     "Simon's Way",
+     "Clark's Roost",
+     "Shoulder",
+     "Majestic Main",
+     "SS Traverse",
+     "Short Shot",
+     "JBs",
+     "Zane's",
+     "Milly Bowl",
+     "State Street",
+     "Randy's Chute",
+     "Waterfall",
+     "Sawbuck",
+     "Snake Bowl",
+     "Chicken Out",
+     "Pick Em Up",
+     "Great Divide"
+    ],
+    "liftsListed": 8,
+    "liftsMissing": [
+     "Caterpillar",
+     "Porcupine"
+    ],
+    "notListed": [
+     "Deer Park",
+     "Scree Slope",
+     "Terrain Park",
+     "Pee Wee",
+     "My oh My",
+     "Krista's",
+     "Candyland",
+     "Clayton Peak Trail"
+    ]
+   }
+  },
+  "solitude": {
+   "built": "2026-12-02T04:10:20.164Z",
+   "runs": 89,
+   "lifts": 9,
+   "coverage": {
+    "listed": 107,
+    "onMap": 84,
+    "missing": [
+     "Serenity Lower",
+     "Serenity Upper",
+     "Boundary Chutes",
+     "Crystal Point",
+     "No Man's Land",
+     "Evergreen Chutes",
+     "Highway to Heaven",
+     "Big Redman",
+     "Bypass",
+     "Cabin Fever",
+     "Cabin Loop",
+     "Camp Loop",
+     "Cornucopia",
+     "Creek Bottom",
+     "Evergreen",
+     "Lake Flat",
+     "Little Redman",
+     "Mid Redman",
+     "Redman Loop",
+     "Silver Lake",
+     "Silver Lake Loop",
+     "Solitude Street",
+     "Solitude Trail"
+    ],
+    "liftsListed": 10,
+    "liftsMissing": [
+     "Magic Carpet",
+     "Soli Parks Tow"
+    ],
+    "notListed": [
+     "Serenity/F.I.S.",
+     "Honeycomb Canyon Trail"
+    ]
+   }
+  },
+  "pcm": {
+   "built": "2026-12-02T04:10:48.164Z",
+   "runs": 483,
+   "lifts": 41,
+   "coverage": {
+    "listed": 349,
+    "onMap": 331,
+    "missing": [
+     "Georgeanna",
+     "Berg's Bowl",
+     "Little Kings",
+     "Lower Boa",
+     "Upper Boa",
+     "Rendezvous Bowl",
+     "One Hundred Turns",
+     "OO2",
+     "Snowonder",
+     "Lite's Out",
+     "Pick Axe",
+     "Sweet Pea",
+     "The Drain",
+     "Tube",
+     "Stope",
+     "Half Pipe",
+     "Mini Pipe",
+     "Middle Crowning Glory"
+    ],
+    "liftsListed": 44,
+    "liftsMissing": [
+     "Silver Lining",
+     "Skyway Gondola",
+     "Sweet Pea",
+     "Mine Cart",
+     "Mule Train",
+     "Tommy Knocker"
+    ],
+    "notListed": [
+     "Quantum Leap",
+     "Vertigo",
+     "Sleep Walker",
+     "Pigment",
+     "002",
+     "Fantasy Ridge",
+     "100 turns",
+     "Off Ramp",
+     "Meadow Road"
+    ]
+   }
+  },
+  "deervalley": {
+   "built": "2026-12-02T04:13:24.090Z",
+   "runs": 380,
+   "lifts": 34,
+   "coverage": {
+    "listed": 234,
+    "onMap": 228,
+    "missing": [
+     "Ottobahn",
+     "Short Line",
+     "DT's Trees",
+     "Four Ply",
+     "Gumby Glade",
+     "Deertrail"
+    ],
+    "liftsListed": 33,
+    "liftsMissing": [
+     "East Village Gondola Mid Station"
+    ],
+    "notListed": [
+     "Daly Runout",
+     "Keetly",
+     "Race Course",
+     "Lower Lily",
+     "Connector",
+     "Summit",
+     "Crest Ridge",
+     "Ridge Cross",
+     "Nelles Loop",
+     "Pioche Loop",
+     "Town Hall Loop",
+     "Lost Fawn",
+     "T&G",
+     "Silver Age",
+     "American Flag"
+    ]
+   }
+  },
+  "snowbasin": {
+   "built": "2026-12-02T04:14:10.187Z",
+   "runs": 182,
+   "lifts": 13,
+   "coverage": {
+    "listed": 121,
+    "onMap": 99,
+    "missing": [
+     "Deane&#x27;s",
+     "Ellison&#x27;s",
+     "Lower Pyramid",
+     "Mt. Ogden Bowl",
+     "Mt. Ogden Bowl Road",
+     "Parson&#x27;s",
+     "Roy&#x27;s",
+     "Dan&#x27;s Run",
+     "Herbert&#x27;s",
+     "Dwayne&#x27;s",
+     "Harold&#x27;s",
+     "Powder Puff",
+     "Stein&#x27;s",
+     "Women&#x27;s GS",
+     "Rainer&#x27;s Run",
+     "Carnahan&#x27;s",
+     "Gordon&#x27;s",
+     "Gordon&#x27;s Gully",
+     "Hohmann&#x27;s",
+     "Sister&#x27;s Bowl",
+     "Smokey&#x27;s",
+     "Orson&#x27;s"
+    ],
+    "liftsListed": 13,
+    "liftsMissing": [
+     "Grizzly Carpet",
+     "Wildflower Carpet"
+    ],
+    "notListed": [
+     "Dwayne's",
+     "Carnhan's",
+     "Hohmann's",
+     "Harold's",
+     "Mt. Ogden Road",
+     "Orson's",
+     "Parson's",
+     "Dan's Run",
+     "LMM",
+     "Herbert's",
+     "Deane's",
+     "Pig Pen",
+     "Gordon's",
+     "Gordon's Gully",
+     "To DeMoisy",
+     "Sister's Bowl",
+     "Sister's Bowl Traverse",
+     "Bear Springs Traverse",
+     "Smokey's",
+     "Coyote Cutoff",
+     "DeMoisey Face",
+     "Women's GS",
+     "Stein's",
+     "Roy's",
+     "Dry Bowl",
+     "Staircase",
+     "Ellison's",
+     "Arrowhead",
+     "Blackbird",
+     "Mt. Ogden Chute",
+     "Race Start Chute 1",
+     "Porky Nose",
+     "Taxman",
+     "Kiko",
+     "Let It Be",
+     "Flamingo",
+     "Catastrophe Rocks!",
+     "Rainer's",
+     "Race Start Chute 2",
+     "Race Start Chute 3",
+     "Sister's Ridge",
+     "Monkey Tree"
+    ]
+   }
+  },
+  "powmow": {
+   "built": "2026-12-02T04:14:45.874Z",
+   "runs": 219,
+   "lifts": 15,
+   "coverage": {
+    "listed": 150,
+    "onMap": 130,
+    "missing": [
+     "Bootleg",
+     "BTF",
+     "Double Negative",
+     "Friend Zone",
+     "Hooch",
+     "Moonshine Bowl",
+     "Once in a Lifetime",
+     "OOF",
+     "Pure Beauty",
+     "Sunset Bowl",
+     "The Funnel",
+     "Wolf Canyon",
+     "Hollow Shot",
+     "Hidden Lake",
+     "Hidden Lake Terrain Park",
+     "Shug's",
+     "T.O.M.",
+     "Silver Bowl",
+     "Hey Maybe Not",
+     "Short Fuse"
+    ],
+    "liftsListed": 8,
+    "liftsMissing": [
+     "Sun Tunnel"
+    ],
+    "notListed": [
+     "Powder Country Boundary",
+     "Serenity",
+     "Ojeebus",
+     "Left is Right",
+     "Joan's Run",
+     "Down the Line",
+     "Poncho's",
+     "Easy Peasy",
+     "Cherry Ridge",
+     "Send It",
+     "Big Gulp",
+     "Hairy Mary",
+     "Silver Horn",
+     "Powder Puff",
+     "Horizon Run",
+     "Overlook",
+     "Wildflower",
+     "Hippie hill",
+     "Wonderland",
+     "Raintree",
+     "Buckshot",
+     "Star Crossed",
+     "Flow",
+     "Lay of the Land",
+     "Jump Line",
+     "CRISPR",
+     "Flanders",
+     "Vern's Bowl",
+     "Grizzly Run",
+     "Squirrely Early",
+     "Short Shot",
+     "Pinball Alley",
+     "Illusion",
+     "Sunny Side",
+     "Enchanted Forest",
+     "Middle Kingdom",
+     "Shug'r Bowl",
+     "Mirage",
+     "Long Goodbye",
+     "Rail Garden",
+     "Grey Cliff",
+     "Ebb",
+     "60 Below",
+     "Pilot",
+     "Call Sheet",
+     "Plot Twist",
+     "Bird's Eye",
+     "Stumpy's",
+     "Little Stumpy",
+     "Final Cut",
+     "Double Take",
+     "Close Up",
+     "Cliffhanger",
+     "White Room",
+     "Thunderdome",
+     "Bounce Board",
+     "Super Frank!",
+     "Technocrane",
+     "Dolly",
+     "Showrunner",
+     "B Roll",
+     "Martini Shot",
+     "Jump Cut",
+     "Studio 1",
+     "Studio 2",
+     "Studio 3",
+     "Golden Hour",
+     "Claim",
+     "All Good",
+     "Switchback"
+    ]
+   }
+  },
+  "nordic": {
+   "built": "2026-12-02T04:15:10.288Z",
+   "runs": 42,
+   "lifts": 6,
+   "coverage": {
+    "listed": 41,
+    "onMap": 37,
+    "missing": [
+     "Ray's",
+     "Berserker",
+     "Gayle's Glades",
+     "Black Max"
+    ],
+    "liftsListed": 4,
+    "liftsMissing": [],
+    "notListed": [
+     "Terrain Park",
+     "Raays",
+     "Left Loosey"
+    ]
+   }
+  },
+  "beaver": {
+   "built": "2026-12-02T04:15:32.111Z",
+   "runs": 61,
+   "lifts": 6,
+   "coverage": {
+    "listed": 48,
+    "onMap": 42,
+    "missing": [
+     "Eezy-Peezy",
+     "Wee Beav",
+     "Whooziwatzit",
+     "Rodeo Grounds",
+     "Tunnel of Love",
+     "Black Forest"
+    ],
+    "liftsListed": 6,
+    "liftsMissing": [],
+    "notListed": [
+     "Grew's Grove",
+     "Lower Bypass",
+     "Old Thunder",
+     "Upper Bypass",
+     "Waterfall",
+     "Fine Wine"
+    ]
+   }
+  },
+  "cherry": {
+   "built": "2026-12-02T04:15:56.022Z",
+   "runs": 51,
+   "lifts": 4,
+   "coverage": {
+    "listed": 38,
+    "onMap": 24,
+    "missing": [
+     "Temptation",
+     "Clutch",
+     "Tree Haus",
+     "Base Camp",
+     "Linda's Legacy",
+     "Super D",
+     "Bee's Knees",
+     "Square Root",
+     "Funnel",
+     "Right Slip",
+     "Gangway",
+     "Stout Heart",
+     "Spine",
+     "Nervy"
+    ],
+    "liftsListed": 4,
+    "liftsMissing": [
+     "Little Bit"
+    ],
+    "notListed": [
+     "Think Young",
+     "To Vista",
+     "Plant Face",
+     "Gulch",
+     "The Glade",
+     "Fracture Zone Bowl",
+     "Peak Bowl",
+     "Boulder Crest",
+     "Return",
+     "Cluster",
+     "Treevus",
+     "Eye of Ra",
+     "Koop",
+     "Half the Work",
+     "Worth the Work"
+    ]
+   }
+  },
+  "sundance": {
+   "built": "2026-12-02T04:22:24.260Z",
+   "runs": 95,
+   "lifts": 10,
+   "coverage": {
+    "listed": 88,
+    "onMap": 80,
+    "missing": [
+     "Sunnyside",
+     "Beaver Dam",
+     "Fiddlesticks",
+     "The Styx",
+     "Close But No Cigar",
+     "The Fan",
+     "Jamie's Run",
+     "Pump Track"
+    ],
+    "liftsListed": 10,
+    "liftsMissing": [
+     "Magic Carpet 1",
+     "Magic Carpet 2",
+     "Magic Carpet 3"
+    ],
+    "notListed": [
+     "Mandan",
+     "Jaime's",
+     "Slingshot"
+    ]
+   }
+  },
+  "brianhead": {
+   "built": "2026-12-02T04:22:50.460Z",
+   "runs": 76,
+   "lifts": 13,
+   "coverage": {
+    "listed": 72,
+    "onMap": 64,
+    "missing": [
+     "Shotgun",
+     "No Way Out",
+     "Ninja",
+     "Pathfinder",
+     "Gnarnia",
+     "Slingshot",
+     "Double Yumps",
+     "Yard Sale"
+    ],
+    "liftsListed": 8,
+    "liftsMissing": [],
+    "notListed": []
+   }
+  },
+  "eagle": {
+   "built": "2026-12-02T04:23:26.592Z",
+   "runs": 44,
+   "lifts": 6,
+   "coverage": {
+    "listed": 46,
+    "onMap": 34,
+    "missing": [
+     "Beaver Tail",
+     "Sharp's Cut",
+     "Little Horn",
+     "First Flight",
+     "Picabo",
+     "Moon Shot",
+     "AC Way",
+     "Skyline Terrace",
+     "Lazy Lane",
+     "ACP II Way",
+     "Black Diamonds Pass",
+     "Little Horn Kids Park"
+    ],
+    "liftsListed": 5,
+    "liftsMissing": [],
+    "notListed": [
+     "Holly's Loop",
+     "Hummingbird",
+     "Black Daimaonds Pass",
+     "Aspen Crest - Private Access",
+     "Maddie's Maze"
+    ]
+   }
+  }
+ }
+}
