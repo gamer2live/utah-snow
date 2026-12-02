@@ -197,6 +197,23 @@ footer{border-top:1px solid var(--line)}
 .alink:hover{background:#1a1f26}
 #mAll li{padding:0}
 @media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}#mtn{height:clamp(380px,62vh,560px)}}
+.rf{margin:2px 0 8px}.rf button{min-height:30px;font-size:13px;padding:0 10px}.rf button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.rlist{max-height:420px;overflow:auto}
+.rlist h4{font:600 13px Barlow,sans-serif;color:var(--mute);margin:10px 0 2px;text-transform:uppercase;letter-spacing:.04em;position:sticky;top:0;background:var(--card)}
+.rlist h4 small{text-transform:none;letter-spacing:0;font-weight:500}
+.rlist button{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:3px 2px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;font:14px Barlow,sans-serif;border-radius:0}
+.rlist button:hover{background:#ffffff0d}.rlist button[disabled]{cursor:default;opacity:.85}
+.rlist .st{font-size:12px;font-weight:600;white-space:nowrap}.rlist .st.open{color:#4ade80}.rlist .st.closed{color:#f87171}.rlist .st.hold{color:#fbbf24}
+.rlist .nm{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
+.mlist small.nm{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.tmv{position:fixed;inset:0;z-index:50;background:rgba(5,9,14,.96);display:flex;flex-direction:column}
+.tmv[hidden]{display:none}
+.tmbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;color:#fff;flex-wrap:wrap}
+.tmbar b{font:600 22px "Barlow Condensed",sans-serif}.tmz{display:flex;gap:8px;align-items:center}.tmz a{color:#9fc6ff;font-size:14px;margin:0 6px}
+.tmz button{min-height:36px;min-width:40px}
+.tmscroll{flex:1;overflow:auto;cursor:grab;touch-action:pan-x pan-y}.tmscroll:active{cursor:grabbing}
+.tmscroll img{display:block;max-width:none;user-select:none}
+.tmnote{color:#9fb3c8;font-size:12.5px;margin:6px 14px 10px}
 @media(prefers-reduced-motion:no-preference){.fill{transition:width .5s ease}}
 </style>
 </head>
@@ -330,6 +347,7 @@ footer{border-top:1px solid var(--line)}
       <button id="m3d">Flat view</button>
       <button id="mBack">All of Utah</button>
       <button id="mRefresh" title="Downloads this mountain's forecast at five elevations: about 30 of the 10,000 free daily requests">Refresh this mountain</button>
+      <button id="mMapBtn" class="rs" title="The resort's own trail map">Official trail map</button>
       <button id="mSaveAll" title="Downloads runs, lifts and terrain for all 14 resorts so every mountain opens instantly. Weather isn't included.">Save all mountains</button>
     </div>
   </div>
@@ -354,10 +372,20 @@ footer{border-top:1px solid var(--line)}
       <div class="guide rs"><h3>Where the wind puts it</h3><div class="windbox" id="mWind"></div></div>
       <div class="guide rs"><h3>Deepest runs</h3><ol class="mlist" id="mRuns"></ol></div>
       <div class="guide rs"><h3 id="mLiftHead">Lifts</h3><ul class="mlist" id="mLifts"></ul><p class="note" id="mNote" style="margin:8px 0 0"></p></div>
+      <div class="guide rs" id="mRunBox"><h3 id="mRunHead">Runs</h3>
+        <div class="seg rf" id="mRunF" role="group" aria-label="Show runs"><button data-f="all" aria-pressed="true">All</button><button data-f="open">Open</button><button data-f="groomed">Groomed</button></div>
+        <div id="mRunList" class="rlist"></div>
+        <p class="note" id="mRunNote" style="margin:8px 0 0"></p></div>
     </aside>
   </div>
   <p class="note" style="margin-top:18px">How the snow is placed: the Powder Blend is run at five elevations from base to summit, which sets the rain/snow line and how much falls at each height. Each patch of terrain (about 10–40 m) then gets that amount, raised on slopes facing away from the storm wind, where snow drifts in, and lowered on exposed windward slopes, by up to about a third in strong wind. This drifting is an estimate of a well-known pattern, not a measured forecast. Run and lift lines come from OpenStreetMap volunteers and may be incomplete or slightly out of date.</p>
 </section>
+</div>
+
+<div id="tmView" class="tmv" hidden role="dialog" aria-modal="true" aria-label="Official trail map">
+  <div class="tmbar"><b id="tmTitle">Trail map</b><span class="tmz"><button id="tmOut" aria-label="Zoom out">−</button><button id="tmIn" aria-label="Zoom in">+</button><a id="tmLink" target="_blank" rel="noopener">Open full size</a><button id="tmClose">Close</button></span></div>
+  <div class="tmscroll" id="tmScroll"><img id="tmImg" alt="" draggable="false"></div>
+  <p class="tmnote">Trail map from the resort, via Ski Utah. Drag to move, use + and − to zoom.</p>
 </div>
 
 <footer class="band">
@@ -886,7 +914,7 @@ const FT=3.28084,DEG=Math.PI/180;
 const OVERPASS=[['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter'],['https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter']];
 const DEM_URL='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const NAME_KEY={alta:['alta'],snowbird:['snowbird'],brighton:['brighton'],solitude:['solitude'],pcm:['park city','canyons'],deervalley:['deer valley'],snowbasin:['snowbasin'],powmow:['powder mountain','powder mtn'],nordic:['nordic valley'],beaver:['beaver mountain'],cherry:['cherry peak'],sundance:['sundance'],brianhead:['brian head'],eagle:['eagle point']};
-const DIFF={novice:['#2e9e4f','Beginner'],easy:['#2e9e4f','Easier'],intermediate:['#1d63d8','More difficult'],advanced:['#111111','Most difficult'],expert:['#111111','Expert'],extreme:['#111111','Extreme'],freeride:['#e0762b','Off-piste']};
+const DIFF={park:['#e0762b','Terrain park'],novice:['#2e9e4f','Beginner'],easy:['#2e9e4f','Easier'],intermediate:['#1d63d8','More difficult'],advanced:['#111111','Most difficult'],expert:['#111111','Expert'],extreme:['#111111','Extreme'],freeride:['#e0762b','Off-piste']};
 const SNOWR=[[0.1,'#d6e6fb'],[1,'#94bdf2'],[3,'#4a86de'],[6,'#2149b0'],[12,'#6a3db5'],[24,'#c03aa8']];
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const RAMP=SNOWR.map(([v,h])=>[v,rgb(h)]);
@@ -912,13 +940,27 @@ async function overpass(q){
 }
 // Each resort's lifts and runs are the ones inside its own OpenStreetMap ski-area boundary,
 // so neighbours that touch (Brighton/Solitude, Alta/Snowbird, Park City/Deer Valley) don't bleed into each other.
-const OSM_URL=/github\.io$/.test(location.hostname)?'data/osm/':'https://gamer2live.github.io/utah-snow/data/osm/';
+const DATA_URL=/github\.io$/.test(location.hostname)?'data/':'https://gamer2live.github.io/utah-snow/data/',OSM_URL=DATA_URL+'osm/';
+// Official trail map images, as Ski Utah publishes them for each resort.
+const TRAILMAP={alta:1072139158,beaver:1072140701,brianhead:1072141315,brighton:1072141064,cherry:1072140845,deervalley:1072139403,eagle:1072139260,nordic:1072138972,pcm:1072140938,powmow:1072140050,snowbasin:1072140134,snowbird:1072139134,solitude:1072139200,sundance:1072139637};
+// When each resort map was last rebuilt, plus name fixes (resort's run name -> OpenStreetMap name). Checked once a day,
+// so a rebuilt map replaces the copy saved on this device instead of the first copy being kept forever.
+async function loadIndex(){
+  const day=SU.statusDay(Date.now());if(M.idx&&M.idx.day===day)return M.idx;
+  const c=await SU.SDB.get('osmidx');if(c&&c.day===day)return M.idx=c;
+  try{const get=u=>fetch(DATA_URL+u+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+    const [index,aliases]=await Promise.all([get('osm/index.json'),get('aliases.json')]);
+    if(index){M.idx={day,index,aliases:aliases||{}};SU.SDB.set('osmidx',M.idx);return M.idx;}}catch(e){}
+  return M.idx=c||{day:null,index:null,aliases:{}};
+}
 async function loadOSM(r,update){
   const key='osm.'+r.id;
-  if(!update){const c=await SU.SDB.get(key);if(c&&c.data)return c.data;}
+  if(!update){const c=await SU.SDB.get(key);if(c&&c.data){const ix=await loadIndex(),b=ix.index&&ix.index.resorts&&ix.index.resorts[r.id];
+    if(!b||(c.built&&Date.parse(b.built)<=Date.parse(c.built)))return c.data;}}
   // Weekly prebuilt map from GitHub Actions: instant, and works when the public map servers are down.
-  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);const res=await fetch(OSM_URL+r.id+'.json',{signal:ctl.signal});clearTimeout(tm);
-    if(res.ok){const j=await res.json();if(j&&j.lifts&&j.trails&&(j.lifts.length||j.trails.length)){const data={bb:j.bb,trails:j.trails,lifts:j.lifts};await SU.SDB.set(key,{at:Date.now(),data});return data;}}}catch(e){}
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);const res=await fetch(OSM_URL+r.id+'.json',{signal:ctl.signal,cache:'no-cache'});clearTimeout(tm);
+    if(res.ok){const j=await res.json();if(j&&j.lifts&&j.trails&&(j.lifts.length||j.trails.length)){const data={bb:j.bb,trails:j.trails,lifts:j.lifts};await SU.SDB.set(key,{at:Date.now(),built:j.built,data});return data;}}}catch(e){}
+  if(!update){const c=await SU.SDB.get(key);if(c&&c.data)return c.data;}
   const keys=NAME_KEY[r.id]||[r.name.toLowerCase()];
   const lu=await overpass('[out:json][timeout:60];nwr["landuse"="winter_sports"](around:9000,'+r.lat+','+r.lon+');out geom;');
   const polys=[];
@@ -987,16 +1029,18 @@ async function loadForecast(r,force){
 // Lift/run status comes from the utah-snow scraper (GitHub Actions, once a day at 9 AM Mountain).
 function statusFor(r){
   const all=S.status&&S.status(),d=all&&all.resorts&&all.resorts[r.id];if(!d)return null;
-  const det=d.detail,out={lifts:new Map(),trails:new Map(),at:null,su:d.skiutah||null,source:det&&det.source,has:!!det};
-  if(det){out.at=Date.parse(det.fetched)||null;
-    for(const l of det.lifts||[])out.lifts.set(norm(l.name),{name:l.name,status:l.status,wait:l.wait,hours:l.hours});
-    for(const t of det.trails||[]){const k=norm(t.name);if(k&&!out.trails.has(k))out.trails.set(k,{open:t.status==='open',groomed:!!t.groomed,difficulty:t.difficulty||null});}}
+  const det=d.detail,out={lifts:new Map(),trails:new Map(),alias:new Map(),at:null,su:d.skiutah||null,source:det&&det.source,has:!!det,list:[],liftList:[]};
+  const al=(M.idx&&M.idx.aliases&&M.idx.aliases[r.id])||{};
+  for(const [rn,on] of Object.entries(Object.assign({},al.trails,al.lifts)))if(on)out.alias.set(norm(on),norm(rn));
+  if(det){out.at=Date.parse(det.fetched)||null;out.list=det.trails||[];out.liftList=det.lifts||[];
+    for(const l of det.lifts||[])out.lifts.set(norm(l.name),{name:l.name,status:l.status,wait:l.wait,hours:l.hours,area:l.area||null});
+    for(const t of det.trails||[]){const k=norm(t.name);if(k&&!out.trails.has(k))out.trails.set(k,{name:t.name,key:k,open:t.status==='open',status:t.status,groomed:!!t.groomed,difficulty:t.difficulty||null,area:t.area||null});}}
   out.fresh=!!(out.at&&SU.statusDay(out.at)===SU.statusDay(Date.now())&&!(det&&det.stale));
   return out;
 }
 function editDist(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[b.length];}
 // Match a map name to the resort's list: exact, then one containing the other, then a near spelling (OpenStreetMap has typos).
-const findStatus=(map,name)=>{if(!map||!name)return null;const n=norm(name);if(!n)return null;if(map.has(n))return map.get(n);
+const findStatus=(map,name,alias)=>{if(!map||!name)return null;const n=norm(name);if(!n)return null;if(alias&&alias.has(n)&&map.has(alias.get(n)))return map.get(alias.get(n));if(map.has(n))return map.get(n);
   for(const [k,v] of map)if(k.length>3&&(k.includes(n)||n.includes(k)))return v;
   if(n.length>=6){let best=null,bd=9;for(const [k,v] of map){const d=editDist(n,k);if(d<bd){bd=d;best=v;}}if(bd<=(n.length>=9?2:1))return best;}
   return null;};
@@ -1039,7 +1083,7 @@ function paint(sm){
   M.scale={rel:hi-lo>=0.4&&hi>=0.5,lo,hi};
   const tk=$('legSnow').querySelector('.tk'),rt=$('legSnow').querySelector('.rt');
   if(M.scale.rel){$('legSnow').querySelector('.bar').style.background='linear-gradient(90deg,'+REL.map((c,i)=>hex(c)+' '+(i/(REL.length-1)*100)+'%').join(',')+')';
-    tk.innerHTML=[0,.2,.4,.6,.8,1].map(t=>'<span>'+fmt(lo+(hi-lo)*t)+'</span>').join('');rt.innerHTML='Forecast new snow on this mountain<span>inches</span>';}
+    const tf=v=>hi-lo<6?v.toFixed(1):Math.round(v).toString();tk.innerHTML=[0,.2,.4,.6,.8,1].map(t=>'<span>'+tf(lo+(hi-lo)*t)+'</span>').join('');rt.innerHTML='Forecast new snow on this mountain<span>inches</span>';}
   else{$('legSnow').querySelector('.bar').style.background='linear-gradient(90deg,#d6e6fb 0%,#94bdf2 20%,#4a86de 40%,#2149b0 60%,#6a3db5 80%,#c03aa8 100%)';
     tk.innerHTML=[0.1,1,3,6,12,24].map((v,i)=>'<span>'+(i===0?'0.1':Math.round(v*M.k))+(i===5?'+':'')+'</span>').join('');rt.innerHTML='Forecast new snow<span>inches</span>';}
   for(let y=1;y<d.H-1;y++)for(let x=1;x<d.W-1;x++){const k=y*d.W+x,v=SN[k];const c=v<0?[47,158,68,170]:colorFor(v);
@@ -1068,10 +1112,11 @@ function initMap(){
       {id:'bg',type:'background',paint:{'background-color':'#edf1f5'}},
       {id:'hs',type:'hillshade',source:'demh',paint:{'hillshade-shadow-color':'#3a4656','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#8193a8','hillshade-exaggeration':0.65,'hillshade-illumination-direction':315}}],
       terrain:{source:'dem',exaggeration:1.35}},center:[-111.64,40.59],zoom:12});
-  M.map.once('load',()=>{M.mapReady=true;});
+  M.map.once('load',()=>{M.mapReady=true;if(innerWidth<900){const a=document.querySelector('#mtn .maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open');}}});
   M.map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
   M.map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Trails & lifts © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Terrain: AWS Terrain Tiles (USGS) · Forecast: Open-Meteo'}));
-  M.map.on('zoom',()=>{const z=M.map.getZoom(),show=z>=13.2||(z>=12&&M.markers.length<=16);for(const mk of M.markers)mk.getElement().style.display=show?'':'none';});
+  // Lift names show once zoomed in; surface lifts (carpets, tows) only when zoomed in close, so the base area doesn't pile up.
+  M.map.on('zoom',()=>{const z=M.map.getZoom(),show=z>=13.2||(z>=12&&M.markers.length<=16);for(const mk of M.markers){const el=mk.getElement();el.style.display=show&&(!el.classList.contains('surf')||z>=14.6)?'':'none';}});
   let raf=0;M.map.on('move',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;declutter();});});
   return M.map;
 }
@@ -1089,24 +1134,29 @@ function setLayers(sm,ver){
   const c=M.dem.corners;
   map.addSource('snow',{type:'raster',tiles:['snowov://{z}/{x}/{y}?v='+ver],tileSize:256,minzoom:8,maxzoom:16,bounds:[c[0][0],c[2][1],c[1][0],c[0][1]]});
   map.addLayer({id:'snow-l',type:'raster',source:'snow',paint:{'raster-opacity':M.mode==='snow'?0.62:0,'raster-fade-duration':0}},map.getLayer('above-snow')?'above-snow':undefined);
-  const tf=o.trails.map((t,i)=>{const ts=trailSnow(sm,t),so=st?findStatus(st.trails,t.name):null,ss=st&&st.fresh?so:null,d=so&&DIFF[so.difficulty]?so.difficulty:t.d,dc=(DIFF[d]||['#7a8694','Unrated'])[0],cc=colorFor(ts?ts.snow:0);
-    return {type:'Feature',id:i,geometry:{type:'LineString',coordinates:t.g},properties:{name:t.name||'Unnamed run',d,dc,sc:cc?hex(cc):'#9aa7b5',snow:ts?ts.snow:0,wind:ts?ts.wind:1,open:ss?(ss.open?1:0):-1,groomed:ss&&ss.groomed?1:0}};});
-  const lf=o.lifts.map(l=>{const ss=findStatus(st&&st.lifts,l.name);const s=ss?ss.status.toLowerCase():'';
+  // Names, colours and open/closed come from the resort's own list when a map line matches it; the line itself from OpenStreetMap.
+  M.runIdx=new Map();M.liftOnMap=new Map();
+  const tf=o.trails.map((t,i)=>{const ts=trailSnow(sm,t),so=st?findStatus(st.trails,t.name,st.alias):null,ss=st&&st.fresh?so:null,d=so&&DIFF[so.difficulty]?so.difficulty:t.d,dc=(DIFF[d]||['#7a8694','Unrated'])[0],cc=colorFor(ts?ts.snow:0);
+    if(so){const k=norm(so.name);if(!M.runIdx.has(k))M.runIdx.set(k,[]);M.runIdx.get(k).push(i);}
+    return {type:'Feature',id:i,geometry:{type:'LineString',coordinates:t.g},properties:{name:so?so.name:(t.name||'Unnamed run'),d,dc,sc:cc?hex(cc):'#9aa7b5',snow:ts?ts.snow:0,wind:ts?ts.wind:1,open:ss?(ss.open?1:0):-1,groomed:ss&&ss.groomed?1:0,listed:st&&st.has?(so?1:0):-1}};});
+  const SURF=['magic_carpet','platter','drag_lift','t-bar','j-bar','rope_tow','mixed_lift'];
+  const lf=o.lifts.map(l=>{const ss=findStatus(st&&st.lifts,l.name,st&&st.alias);const s=ss?ss.status.toLowerCase():'';
     const state=!ss||!st.fresh?'unknown':s==='open'?'open':s==='hold'||s==='scheduled'?'hold':'closed';
-    return {type:'Feature',geometry:{type:'LineString',coordinates:l.g},properties:{name:l.name,state,raw:ss?ss.status:'',lc:{open:'#16a34a',hold:'#f59e0b',closed:'#dc2626',unknown:'#1b2330'}[state]}};});
+    if(ss)M.liftOnMap.set(norm(ss.name),l.g);
+    return {type:'Feature',geometry:{type:'LineString',coordinates:l.g},properties:{name:ss?ss.name:l.name,state,surf:SURF.includes(l.type)?1:0,raw:ss?(s==='scheduled'?'scheduled to open':ss.status):'',lc:{open:'#16a34a',hold:'#f59e0b',closed:'#dc2626',unknown:'#1b2330'}[state]}};});
   const T='trails-'+id,L='lifts-'+id;
   if(map.getSource(T)){map.getSource(T).setData({type:'FeatureCollection',features:tf});map.getSource(L).setData({type:'FeatureCollection',features:lf});}
   else{
     map.addSource(T,{type:'geojson',data:{type:'FeatureCollection',features:tf}});
     map.addSource(L,{type:'geojson',data:{type:'FeatureCollection',features:lf}});
-    map.addLayer({id:'tc-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,1.5,15,6],'line-opacity':0.85}});
+    map.addLayer({id:'tc-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2.4,15,8],'line-opacity':0.95}});
     map.addLayer({id:'tl-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','dc'],'line-width':['interpolate',['linear'],['zoom'],11,0.8,15,3.6],'line-opacity':['case',['==',['get','open'],0],0.3,1]}});
     map.addLayer({id:'lc-'+id,type:'line',source:L,paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2,15,5]}});
     map.addLayer({id:'ll-'+id,type:'line',source:L,paint:{'line-color':['get','lc'],'line-width':['interpolate',['linear'],['zoom'],11,1,15,2.4],'line-dasharray':[3,1]}});
     hoverLayers(['tl-'+id,'ll-'+id]);
   }
   for(const mk of (M.lbl[id]||[]))mk.remove();
-  M.lbl[id]=lf.map(f=>{const g=f.geometry.coordinates,el=document.createElement('div');el.className='liftlbl '+f.properties.state;el.textContent=f.properties.name;return new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(g[g.length-1]).addTo(map);});
+  M.lbl[id]=lf.map(f=>{const g=f.geometry.coordinates,el=document.createElement('div');el.className='liftlbl '+f.properties.state+(f.properties.surf?' surf':'');el.textContent=f.properties.name;return new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(g[g.length-1]).addTo(map);});
   M.markers=Object.values(M.lbl).flat();M.loaded[id]=true;map.fire('zoom');
   M.trailFeatures=tf;M.liftFeatures=lf;
 }
@@ -1114,7 +1164,7 @@ function hoverLayers(ids){
   const map=M.map;if(!M.popup)M.popup=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:10,className:'mpop'});
   const show=e=>{const f=e.features&&e.features[0];if(!f)return;map.getCanvas().style.cursor='pointer';const p=f.properties;
     const html=f.layer.id.startsWith('ll-')?'<b>'+esc(p.name)+'</b><br>Lift · '+esc(p.state==='unknown'?'status not live':p.raw)
-      :'<b>'+esc(p.name)+'</b><br>'+esc((DIFF[p.d]||['','Unrated'])[1])+(f.layer.id==='tl-'+(M.resort&&M.resort.id)?' · '+fmt(+p.snow)+'″ forecast'+(+p.wind>1.12?' · wind-loaded':+p.wind<0.9?' · wind-scoured':''):'')+(+p.open===1?'<br>Open'+(+p.groomed===1?' · groomed':''):+p.open===0?'<br>Closed today':'');
+      :'<b>'+esc(p.name)+'</b><br>'+esc((DIFF[p.d]||['','Unrated'])[1])+(f.layer.id==='tl-'+(M.resort&&M.resort.id)?' · '+fmt(+p.snow)+'″ forecast'+(+p.wind>1.12?' · wind-loaded':+p.wind<0.9?' · wind-scoured':''):'')+(+p.open===1?'<br>Open'+(+p.groomed===1?' · groomed':''):+p.open===0?'<br>Closed today':'')+(+p.listed===0&&p.name!=='Unnamed run'?'<br><small>Not on the resort’s run list</small>':'');
     M.popup.setLngLat(e.lngLat).setHTML(html).addTo(map);};
   for(const id of ids){map.on('mousemove',id,show);map.on('click',id,show);map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';M.popup.remove();});}
 }
@@ -1140,13 +1190,69 @@ function renderSide(sm){
   const counts={open:0,closed:0,hold:0,unknown:0};lifts.forEach(l=>counts[l.state]++);
   const when=t=>new Date(t).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'});
   const suLine=su&&su.lifts?'Ski Utah plan for today: '+su.lifts[0]+' of '+su.lifts[1]+' lifts, '+(su.runs?su.runs[0]+' of '+su.runs[1]+' runs':'')+'.':'';
-  $('mLiftHead').textContent=st&&st.fresh?counts.open+' of '+(lifts.length-counts.unknown)+' lifts open':su&&su.lifts?su.lifts[0]+' of '+su.lifts[1]+' lifts planned':'Lifts ('+lifts.length+')';
-  lifts.sort((x,y)=>(x.state==='unknown')-(y.state==='unknown'));
-  $('mLifts').innerHTML=lifts.map(l=>'<li><span class="ls '+l.state+'"></span><span class="rnm">'+esc(l.name)+'</span><small>'+esc(l.state==='unknown'?'':l.raw)+'</small></li>').join('');
+  if(st&&st.has&&st.liftList.length){
+    // The resort's own lift list, so every lift it runs is shown, including any OpenStreetMap hasn't drawn.
+    const L=st.liftList,cls=l=>!st.fresh?'unknown':l.status==='open'?'open':l.status==='hold'||l.status==='scheduled'?'hold':'closed';
+    $('mLiftHead').textContent=st.fresh?L.filter(l=>l.status==='open').length+' of '+L.length+' lifts open':su&&su.lifts?su.lifts[0]+' of '+su.lifts[1]+' lifts planned':'Lifts ('+L.length+')';
+    $('mLifts').innerHTML=L.map(l=>'<li><span class="ls '+cls(l)+'"></span><span class="rnm">'+esc(l.name)+'</span>'+(M.liftOnMap&&M.liftOnMap.has(norm(l.name))?'':'<small class="nm">not on map</small>')+'<small>'+esc(st.fresh?(l.status==='scheduled'?'scheduled':l.status):'')+'</small></li>').join('');
+  }else{
+    $('mLiftHead').textContent=st&&st.fresh?counts.open+' of '+(lifts.length-counts.unknown)+' lifts open':su&&su.lifts?su.lifts[0]+' of '+su.lifts[1]+' lifts planned':'Lifts ('+lifts.length+')';
+    lifts.sort((x,y)=>(x.state==='unknown')-(y.state==='unknown'));
+    $('mLifts').innerHTML=lifts.map(l=>'<li><span class="ls '+l.state+'"></span><span class="rnm">'+esc(l.name)+'</span><small>'+esc(l.state==='unknown'?'':l.raw)+'</small></li>').join('');
+  }
   $('mSub').textContent=r.region+' · '+r.base.toLocaleString()+'–'+r.top.toLocaleString()+' ft · Powder Blend, '+win+' · '+M.osm.trails.length+' run segments, '+M.osm.lifts.length+' lifts mapped · Forecast from '+SU.stamp(M.fc.at||Date.now())+' ('+SU.ago(M.fc.at||Date.now())+')';
   $('mNote').textContent=st&&st.fresh?'From '+st.source+', checked '+when(st.at)+' (checked once a day at 9 AM). Faded runs on the map are closed. '+suLine
     :st&&st.has?'Today’s 9 AM check from '+st.source+' hasn’t come in yet (last check '+(st.at?when(st.at):'unknown')+'), so lifts aren’t shown as open or closed. '+suLine
     :(suLine?suLine+' Lift-by-lift status for '+r.name+' isn’t available yet.':'Lift-by-lift status for '+r.name+' isn’t available yet.');
+  renderRuns();
+}
+// Every run on the resort's own list, grouped the way the resort groups them (by lift or area), with what's open and groomed.
+function renderRuns(){
+  const st=M.status;
+  if(!st||!st.has||!st.list.length){$('mRunHead').textContent='Runs';$('mRunF').style.display='none';$('mRunList').innerHTML='';
+    $('mRunNote').textContent='No run-by-run list from '+(M.resort?M.resort.name:'this resort')+' yet, so the runs on the map come from OpenStreetMap only.';return;}
+  $('mRunF').style.display='';
+  const f=M.runF||'all',fresh=st.fresh,seen=new Set(),rows=[];
+  for(const t of st.list){const k=norm(t.name);if(!k||seen.has(k))continue;seen.add(k);rows.push(t);}
+  const isOpen=t=>fresh&&t.status==='open',on=rows.filter(t=>M.runIdx&&M.runIdx.has(norm(t.name))).length;
+  $('mRunHead').textContent=fresh?rows.filter(isOpen).length+' of '+rows.length+' runs open':rows.length+' runs';
+  for(const b of $('mRunF').children)b.setAttribute('aria-pressed',b.dataset.f===f);
+  const show=rows.filter(t=>f==='all'||(f==='open'?isOpen(t):fresh&&t.groomed&&t.status==='open'));
+  const groups=new Map();for(const t of show){const a=t.area||'';if(!groups.has(a))groups.set(a,[]);groups.get(a).push(t);}
+  let h='';
+  for(const [a,ts] of groups){
+    if(a)h+='<h4>'+esc(a)+(fresh?' <small>'+ts.filter(isOpen).length+'/'+ts.length+' open</small>':'')+'</h4>';
+    for(const t of ts){const k=norm(t.name),onMap=M.runIdx&&M.runIdx.has(k),c=t.status==='open'?'open':t.status==='hold'?'hold':'closed';
+      h+='<button type="button" data-run="'+esc(k)+'"'+(onMap?' title="Show on the map"':' disabled')+'><span class="dd" style="background:'+((DIFF[t.difficulty]||['#7a8694'])[0])+'"></span><span class="rnm">'+esc(t.name)+'</span>'
+        +(onMap?'':'<span class="nm">not on map</span>')+(fresh?'<span class="st '+c+'">'+(c==='open'?(t.groomed?'Groomed':'Open'):c==='hold'?'Hold':'Closed')+'</span>':'')+'</button>';}
+  }
+  $('mRunList').innerHTML=h||'<p class="note">No runs to show'+(fresh?'.':' until today’s 9 AM check comes in.')+'</p>';
+  $('mRunNote').textContent=on+' of '+rows.length+' runs on '+M.resort.name+'’s list are drawn on the map'+(on<rows.length?'; the rest aren’t in OpenStreetMap yet.':'.')+(fresh?' Tap a run to find it.':' Open and closed show after today’s 9 AM check.');
+}
+function flyRun(k){
+  const ids=M.runIdx&&M.runIdx.get(k);if(!ids||!M.map)return;
+  let x0=180,y0=90,x1=-180,y1=-90,mid=null;
+  for(const i of ids){const g=M.trailFeatures[i].geometry.coordinates;for(const [x,y] of g){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}if(!mid)mid=g[Math.floor(g.length/2)];}
+  const p=M.trailFeatures[ids[0]].properties;
+  M.map.fitBounds([[x0,y0],[x1,y1]],{padding:90,maxZoom:15.5,pitch:M.pitch?55:0,bearing:M.map.getBearing(),duration:1000});
+  M.popup.setLngLat(mid).setHTML('<b>'+esc(p.name)+'</b><br>'+esc((DIFF[p.d]||['','Unrated'])[1])+(+p.open===1?'<br>Open'+(+p.groomed===1?' · groomed':''):+p.open===0?'<br>Closed today':'')).addTo(M.map);
+  if(innerWidth<900)$('mtn').scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+// ---------- Official trail map ----------
+function openTrailMap(){
+  const r=M.resort;if(!r||!TRAILMAP[r.id])return;
+  const url='https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/'+TRAILMAP[r.id],img=$('tmImg');
+  $('tmTitle').textContent=r.name+' trail map';$('tmLink').href=url;img.alt=r.name+' official trail map';M.tmZ=0;
+  $('tmView').hidden=false;img.onload=()=>zoomTm(0);if(img.src!==url)img.src=url;else zoomTm(0);$('tmClose').focus();
+}
+function zoomTm(d){
+  const img=$('tmImg'),sc=$('tmScroll');if(!img.naturalWidth)return;
+  const cx=(sc.scrollLeft+sc.clientWidth/2)/(img.offsetWidth||1),cy=(sc.scrollTop+sc.clientHeight/2)/(img.offsetHeight||1);
+  M.tmZ=Math.max(0,Math.min(5,(M.tmZ||0)+d));
+  const fit=Math.min(sc.clientWidth/img.naturalWidth,sc.clientHeight/img.naturalHeight);
+  img.style.width=Math.round(img.naturalWidth*fit*Math.pow(1.6,M.tmZ))+'px';
+  sc.scrollLeft=cx*img.offsetWidth-sc.clientWidth/2;sc.scrollTop=cy*img.offsetHeight-sc.clientHeight/2;
 }
 
 // ---------- Statewide overview ----------
@@ -1204,7 +1310,7 @@ async function show(id,refreshFc){
     msg('Loading terrain, trails and lifts for '+r.name+'…');
     const map=initMap();await ready(map);
     const fcP=loadForecast(r,refreshFc);fcP.catch(()=>{});
-    const osm=await loadOSM(r);if(tk!==M.token)return;M.osm=osm;msg('Painting the forecast onto '+r.name+'…');
+    await loadIndex();const osm=await loadOSM(r);if(tk!==M.token)return;M.osm=osm;msg('Painting the forecast onto '+r.name+'…');
     const [dem]=await Promise.all([loadDEM(osm.bb),fcP]);if(tk!==M.token)return;
     M.dem=dem;
     msg('');draw();renderBadges();M.map.fire('zoom');
@@ -1261,6 +1367,18 @@ document.addEventListener('snow:render',()=>{if($('tab-mountain').hidden)return;
 $('refresh').addEventListener('click',()=>{if(!$('tab-mountain').hidden&&M.resort)show(M.resort.id,true);});
 $('mRefresh').addEventListener('click',()=>{if(M.resort)show(M.resort.id,true);});
 $('mSaveAll').addEventListener('click',saveAll);
+$('mRunF').addEventListener('click',e=>{const b=e.target.closest('button');if(b){M.runF=b.dataset.f;renderRuns();}});
+$('mRunList').addEventListener('click',e=>{const b=e.target.closest('[data-run]');if(b&&!b.disabled)flyRun(b.dataset.run);});
+$('mMapBtn').addEventListener('click',openTrailMap);
+$('tmClose').addEventListener('click',()=>{$('tmView').hidden=true;$('mMapBtn').focus();});
+$('tmIn').addEventListener('click',()=>zoomTm(1));$('tmOut').addEventListener('click',()=>zoomTm(-1));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tmView').hidden)$('tmClose').click();});
+{const sc=$('tmScroll');let d=null;
+  sc.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;d={x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};sc.setPointerCapture(e.pointerId);});
+  sc.addEventListener('pointermove',e=>{if(d){sc.scrollLeft=d.l-(e.clientX-d.x);sc.scrollTop=d.t-(e.clientY-d.y);}});
+  sc.addEventListener('pointerup',()=>{d=null;});sc.addEventListener('dblclick',()=>zoomTm(1));}
+// Ask the browser to keep saved maps and terrain even when the device runs low on space.
+try{navigator.storage&&navigator.storage.persisted&&navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{});}catch(e){}
 storageLine();
 setMode('snow');
 if(location.hash==='#mountain')tab('mountain');
