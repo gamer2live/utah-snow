@@ -1,0 +1,7 @@
+{
+ "_about": "Name fixes for the mountain view: for each resort, the run or lift name the resort uses -> the name on the OpenStreetMap line. Only needed when the two are too different to match on their own.",
+ "alta": {
+  "trails": {},
+  "lifts": {}
+ }
+}
