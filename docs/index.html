@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-contour@0.2.0/dist/index.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <style>
@@ -173,8 +174,6 @@ footer{border-top:1px solid var(--line)}
 .mlist b{font:600 18px "Barlow Condensed",sans-serif}.mlist small{color:var(--mute);white-space:nowrap}
 .dd{width:11px;height:11px;border-radius:2px;flex:none;box-shadow:0 0 0 1px #ffffff55}
 .ls{width:10px;height:10px;border-radius:50%;flex:none}.ls.open{background:#16a34a}.ls.hold{background:#f59e0b}.ls.closed{background:#dc2626}.ls.unknown{background:#5b6472}
-.liftlbl{font:600 11.5px Barlow,sans-serif;background:rgba(15,29,43,.86);color:#fff;padding:2px 7px;border-radius:5px;white-space:nowrap;pointer-events:none;border-left:3px solid #5b6472}
-.liftlbl.open{border-left-color:#16a34a}.liftlbl.hold{border-left-color:#f59e0b}.liftlbl.closed{border-left-color:#dc2626}
 .mpop .maplibregl-popup-content{background:#0f1d2b;color:#fff;font:14px/1.4 Barlow,sans-serif;border-radius:8px;padding:8px 11px}
 .mpop .maplibregl-popup-tip{border-top-color:#0f1d2b;border-bottom-color:#0f1d2b}
 .mleg{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-end;margin-top:12px;font-size:14px;color:var(--mute)}
@@ -361,6 +360,8 @@ footer{border-top:1px solid var(--line)}
         <div><span class="tl" style="background:#1d63d8"></span>More difficult</div>
         <div><span class="tl" style="background:#111"></span>Most difficult / expert</div>
         <div><span class="tl" style="background:#e0762b"></span>Off-piste</div>
+        <div><span class="tl" style="background:#b9a5ef;height:10px;width:14px"></span>Glades</div>
+        <div><span class="tl" style="background:repeating-linear-gradient(90deg,#f0a032 0 5px,transparent 5px 8px)"></span>Ski-area boundary</div>
         <div><span class="ls open" style="display:inline-block"></span> Lift open <span class="ls hold" style="display:inline-block;margin-left:8px"></span> Hold <span class="ls closed" style="display:inline-block;margin-left:8px"></span> Closed <span class="ls unknown" style="display:inline-block;margin-left:8px"></span> No live status</div>
       </div>
       <p class="note" style="margin-top:12px">In <b>Forecast snow</b> mode the terrain is shaded by forecast new snow, so you can see which slopes and elevations get the most; <b>Trail map</b> mode shows the bare terrain. Runs always keep their difficulty colors. Hover or tap a run or lift for details. Drag to pan, right-drag (or two fingers) to tilt and rotate.</p>
@@ -1121,16 +1122,48 @@ function initMap(){
   });
   maplibregl.addProtocol('cdem',async(params)=>{const m=params.url.match(/cdem:\/\/(\d+)\/(\d+)\/(\d+)/);return {data:await (await demTile(+m[1],+m[2],+m[3])).arrayBuffer()};});
   const dem={type:'raster-dem',tiles:['cdem://{z}/{x}/{y}'],encoding:'terrarium',tileSize:256,maxzoom:14};
-  M.map=new maplibregl.Map({container:'mtn',attributionControl:false,maxPitch:75,
-    style:{version:8,sources:{dem,demh:{...dem}},layers:[
-      {id:'bg',type:'background',paint:{'background-color':'#edf1f5'}},
-      {id:'hs',type:'hillshade',source:'demh',paint:{'hillshade-shadow-color':'#3a4656','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#8193a8','hillshade-exaggeration':0.65,'hillshade-illumination-direction':315}}],
-      terrain:{source:'dem',exaggeration:1.35}},center:[-111.64,40.59],zoom:12});
+  // Contour lines are traced in the browser from the same USGS terrain tiles (in a worker, so panning stays smooth).
+  let contours=null;
+  if(typeof mlcontour!=='undefined'){try{const cs=new mlcontour.DemSource({url:DEM_URL,encoding:'terrarium',maxzoom:13,worker:true,cacheSize:200});cs.setupMaplibre(maplibregl);
+    contours={type:'vector',maxzoom:15,tiles:[cs.contourProtocolUrl({multiplier:3.28084,thresholds:{10:[500,2500],11:[200,1000],12:[200,1000],13:[100,500],14:[40,200],15:[20,100]},contourLayer:'c',elevationKey:'ele',levelKey:'level'})]};}catch(e){}}
+  // Winter basemap (OpenFreeMap vector tiles): white open snow, blue-grey trees, soft hillshade, like a printed trail map.
+  const W='#eef2f6',F=['Noto Sans Regular'],FB=['Noto Sans Bold'],ROADS=['motorway','trunk','primary','secondary','tertiary','minor','service'],MINOR=['minor','service'];
+  const layers=[
+    {id:'bg',type:'background',paint:{'background-color':W}},
+    {id:'wood',type:'fill',source:'ofm','source-layer':'landcover',filter:['in',['get','class'],['literal',['wood','forest']]],paint:{'fill-color':'#bcc8d6','fill-opacity':['interpolate',['linear'],['zoom'],9,0.5,13,0.85]}},
+    {id:'scrub',type:'fill',source:'ofm','source-layer':'landcover',filter:['in',['get','class'],['literal',['scrub','grass']]],paint:{'fill-color':'#dde4ec','fill-opacity':0.5}},
+    {id:'hs',type:'hillshade',source:'dem',paint:{'hillshade-shadow-color':'#42526a','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#7e90a8','hillshade-exaggeration':0.45,'hillshade-illumination-direction':315}},
+    {id:'water',type:'fill',source:'ofm','source-layer':'water',paint:{'fill-color':'#a8c8e8'}},
+    {id:'waterway',type:'line',source:'ofm','source-layer':'waterway',minzoom:11,paint:{'line-color':'#a8c8e8','line-width':['interpolate',['linear'],['zoom'],11,0.6,15,2]}},
+    // The forecast-snow overlay is slotted in here (below contours, roads and labels).
+    ...(contours?[{id:'cont',type:'line',source:'contours','source-layer':'c',paint:{'line-color':'#5f728a','line-opacity':['match',['get','level'],1,0.42,0.2],'line-width':['match',['get','level'],1,0.9,0.5]}}]:[]),
+    {id:'road-case',type:'line',source:'ofm','source-layer':'transportation',minzoom:10,filter:['in',['get','class'],['literal',ROADS]],layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':'#aeb9c6','line-width':['interpolate',['linear'],['zoom'],10,1,14,['match',['get','class'],MINOR,2.6,4.4],16,['match',['get','class'],MINOR,5,8]]}},
+    {id:'road',type:'line',source:'ofm','source-layer':'transportation',minzoom:10,filter:['in',['get','class'],['literal',ROADS]],layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],10,0.5,14,['match',['get','class'],MINOR,1.6,3],16,['match',['get','class'],MINOR,3.5,6]]}},
+    {id:'path',type:'line',source:'ofm','source-layer':'transportation',minzoom:14,filter:['in',['get','class'],['literal',['path','track']]],paint:{'line-color':'#9aa6b4','line-width':0.8,'line-dasharray':[2,2]}},
+    ...(contours?[{id:'cont-lbl',type:'symbol',source:'contours','source-layer':'c',filter:['>',['get','level'],0],minzoom:12,
+      layout:{'symbol-placement':'line','text-field':['concat',['number-format',['get','ele'],{}],' ft'],'text-font':F,'text-size':10,'symbol-spacing':420},paint:{'text-color':'#5f728a','text-halo-color':W,'text-halo-width':1.4}}]:[]),
+    {id:'road-lbl',type:'symbol',source:'ofm','source-layer':'transportation_name',minzoom:12,layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':F,'text-size':11},paint:{'text-color':'#4d5b6c','text-halo-color':'#fff','text-halo-width':1.4}},
+    {id:'peak',type:'symbol',source:'ofm','source-layer':'mountain_peak',minzoom:11,
+      layout:{'text-field':['concat','▲ ',['get','name'],'\n',['number-format',['get','ele_ft'],{}],' ft'],'text-font':FB,'text-size':11,'text-anchor':'top','text-optional':true},paint:{'text-color':'#3c4a5c','text-halo-color':W,'text-halo-width':1.6}},
+    {id:'place',type:'symbol',source:'ofm','source-layer':'place',filter:['in',['get','class'],['literal',['city','town','village','hamlet']]],
+      layout:{'text-field':['get','name'],'text-font':FB,'text-size':['match',['get','class'],'city',15,'town',13,12]},paint:{'text-color':'#2c3a4b','text-halo-color':W,'text-halo-width':1.6}},
+    // Resort runs and lifts go below this marker so place names stay on top.
+    {id:'above-ski',type:'background',layout:{visibility:'none'},paint:{'background-color':W}}];
+  M.map=new maplibregl.Map({container:'mtn',attributionControl:false,maxPitch:75,antialias:devicePixelRatio<2,pixelRatio:Math.min(devicePixelRatio,2),fadeDuration:120,maxTileCacheSize:400,
+    style:{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+      sources:{dem,ofm:{type:'vector',url:'https://tiles.openfreemap.org/planet'},...(contours?{contours}:{})},layers,
+      terrain:{source:'dem',exaggeration:1.3},
+      sky:{'sky-color':'#c9dcf0','horizon-color':W,'fog-color':W,'sky-horizon-blend':0.6,'horizon-fog-blend':0.6,'fog-ground-blend':0.85,'atmosphere-blend':0.6}},
+    center:[-111.64,40.59],zoom:12});
+  // MapLibre 4.x can leave the terrain height frozen after a flight that was cut short (switching resort mid-flight),
+  // which puts the camera inside the mountain. Unfreeze it once the map is at rest.
+  M.map.on('moveend',()=>{const m=M.map;if(m.terrain&&m._elevationFreeze&&!m.isMoving()&&m._finalizeElevation)m._finalizeElevation();});
+  M.map.on('styleimagemissing',e=>{if(e.id==='closed'&&!M.map.hasImage('closed'))M.map.addImage('closed',closedIcon(),{pixelRatio:2});});
   M.map.once('load',()=>{M.mapReady=true;if(innerWidth<900){const a=document.querySelector('#mtn .maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open');}}});
   M.map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
   M.map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Trails & lifts © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Terrain: AWS Terrain Tiles (USGS) · Forecast: Open-Meteo'}));
-  // Lift names show once zoomed in; surface lifts (carpets, tows) only when zoomed in close, so the base area doesn't pile up.
-  M.map.on('zoom',()=>{const z=M.map.getZoom(),show=z>=13.2||(z>=12&&M.markers.length<=16);for(const mk of M.markers){const el=mk.getElement();el.style.display=show&&(!el.classList.contains('surf')||z>=14.6)?'':'none';}});
   let raf=0;M.map.on('move',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;declutter();});});
   return M.map;
 }
@@ -1142,12 +1175,19 @@ function bearingUphill(){
   for(let y=0;y<d.H;y+=4)for(let x=0;x<d.W;x+=4){const z=d.E[y*d.W+x];if(z<=lo){lx+=x;ly+=y;ln++;}else if(z>=hi){hx+=x;hy+=y;hn++;}}
   if(!ln||!hn)return 0;return (Math.atan2(hx/hn-lx/ln,-(hy/hn-ly/ln))/DEG+360)%360;
 }
+// No-entry icon for closed runs, drawn once on a canvas.
+function closedIcon(){const s=40,c=document.createElement('canvas');c.width=c.height=s;const x=c.getContext('2d');
+  x.beginPath();x.arc(s/2,s/2,s/2-3,0,7);x.fillStyle='#fff';x.fill();x.lineWidth=4;x.strokeStyle='#d62f2f';x.stroke();x.beginPath();x.moveTo(s*.27,s*.27);x.lineTo(s*.73,s*.73);x.stroke();return x.getImageData(0,0,s,s);}
+// Face the camera uphill, the way printed trail maps are drawn: the average bottom-to-top direction of the chairlifts.
+function liftUphill(o){let x=0,y=0;const k=Math.cos(o.bb[1]*DEG);
+  for(const l of o.lifts){const a=l.g[0],z=l.g[l.g.length-1],dx=(z[0]-a[0])*k,dy=z[1]-a[1];if(Math.hypot(dx,dy)>0.002){x+=dx;y+=dy;}}
+  return x||y?(Math.atan2(x,y)/DEG+360)%360:null;}
 function setLayers(sm,ver){
   const map=M.map,o=M.osm,st=M.status,id=M.resort.id;
   if(map.getLayer('snow-l'))map.removeLayer('snow-l');if(map.getSource('snow'))map.removeSource('snow');
   const c=M.dem.corners;
   map.addSource('snow',{type:'raster',tiles:['snowov://{z}/{x}/{y}?v='+ver],tileSize:256,minzoom:8,maxzoom:16,bounds:[c[0][0],c[2][1],c[1][0],c[0][1]]});
-  map.addLayer({id:'snow-l',type:'raster',source:'snow',paint:{'raster-opacity':M.mode==='snow'?0.62:0,'raster-fade-duration':0}},map.getLayer('above-snow')?'above-snow':undefined);
+  map.addLayer({id:'snow-l',type:'raster',source:'snow',paint:{'raster-opacity':M.mode==='snow'?0.62:0,'raster-fade-duration':0}},map.getLayer('cont')?'cont':map.getLayer('road-case')?'road-case':undefined);
   // Names, colours and open/closed come from the resort's own list when a map line matches it; the line itself from OpenStreetMap.
   // Each resort run finds its map line the way the match report does (resort name -> map name), so "Rumble Upper" and
   // "Rumble Lower" both land on the one "Rumble" line; lines no resort run claimed fall back to map name -> resort name.
@@ -1164,21 +1204,38 @@ function setLayers(sm,ver){
   const lf=o.lifts.map(l=>{const ss=findStatus(st&&st.lifts,l.name,st&&st.alias);const s=ss?ss.status.toLowerCase():'';
     const state=!ss||!st.fresh?'unknown':s==='open'?'open':s==='hold'||s==='scheduled'?'hold':'closed';
     if(ss)M.liftOnMap.set(norm(ss.name),l.g);
-    return {type:'Feature',geometry:{type:'LineString',coordinates:l.g},properties:{name:ss?ss.name:l.name,state,surf:SURF.includes(l.type)?1:0,raw:ss?(s==='scheduled'?'scheduled to open':ss.status):'',lc:{open:'#16a34a',hold:'#f59e0b',closed:'#dc2626',unknown:'#1b2330'}[state]}};});
-  const T='trails-'+id,L='lifts-'+id;
-  if(map.getSource(T)){map.getSource(T).setData({type:'FeatureCollection',features:tf});map.getSource(L).setData({type:'FeatureCollection',features:lf});}
+    return {type:'Feature',geometry:{type:'LineString',coordinates:l.g},properties:{name:ss?ss.name:l.name,state,surf:SURF.includes(l.type)?1:0,raw:ss?(s==='scheduled'?'scheduled to open':ss.status):'',lc:{open:'#16a34a',hold:'#f59e0b',closed:'#dc2626',unknown:'#1b2330'}[state],lt:{open:'#13803b',hold:'#a86d00',closed:'#b91c1c',unknown:'#1b2330'}[state]}};});
+  const ends=lf.flatMap(f=>{const g=f.geometry.coordinates;return [g[0],g[g.length-1]].map(c=>({type:'Feature',geometry:{type:'Point',coordinates:c},properties:{lc:f.properties.lc}}));});
+  // Glades (purple) and the ski-area boundary (orange dashes), when the prebuilt map has them.
+  const af=(o.areas||[]).filter(a=>a.g&&a.g.length>3).map(a=>({type:'Feature',geometry:{type:'Polygon',coordinates:[a.g]},properties:{glade:a.glade?1:0}}));
+  const bf=(o.bnd||[]).map(g=>({type:'Feature',geometry:{type:'LineString',coordinates:g},properties:{}}));
+  const anyOpen=tf.some(f=>f.properties.open===1);
+  const T='trails-'+id,L='lifts-'+id,E='ends-'+id,A='areas-'+id,B='bnd-'+id,FC=f=>({type:'FeatureCollection',features:f}),BF='above-ski',FB=['Noto Sans Bold'];
+  if(!map.hasImage('closed'))map.addImage('closed',closedIcon(),{pixelRatio:2});
+  if(map.getSource(T)){map.getSource(T).setData(FC(tf));map.getSource(L).setData(FC(lf));map.getSource(E).setData(FC(ends));map.getSource(A).setData(FC(af));map.getSource(B).setData(FC(bf));}
   else{
-    map.addSource(T,{type:'geojson',data:{type:'FeatureCollection',features:tf}});
-    map.addSource(L,{type:'geojson',data:{type:'FeatureCollection',features:lf}});
-    map.addLayer({id:'tc-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2.1,15,6.2],'line-opacity':0.95}});
-    map.addLayer({id:'tl-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','dc'],'line-width':['interpolate',['linear'],['zoom'],11,0.8,15,3.6],'line-opacity':['case',['==',['get','open'],0],0.3,1]}});
-    map.addLayer({id:'lc-'+id,type:'line',source:L,paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2,15,5]}});
-    map.addLayer({id:'ll-'+id,type:'line',source:L,paint:{'line-color':['get','lc'],'line-width':['interpolate',['linear'],['zoom'],11,1,15,2.4],'line-dasharray':[3,1]}});
+    for(const [k,f] of [[T,tf],[L,lf],[E,ends],[A,af],[B,bf]])map.addSource(k,{type:'geojson',data:FC(f),tolerance:0.2});
+    map.addLayer({id:'ag-'+id,type:'fill',source:A,paint:{'fill-color':['case',['==',['get','glade'],1],'#b9a5ef','#ffffff'],'fill-opacity':['case',['==',['get','glade'],1],0.55,0.45]}},map.getLayer('cont-lbl')?'cont-lbl':BF);
+    map.addLayer({id:'bn-'+id,type:'line',source:B,paint:{'line-color':'#f0a032','line-width':['interpolate',['linear'],['zoom'],11,1.4,15,3],'line-dasharray':[2.2,1.6]}},BF);
+    // Runs: a white band (the cut through the trees), then a dashed line in the run's difficulty colour.
+    map.addLayer({id:'tc-'+id,type:'line',source:T,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2,14,5,16,11],'line-opacity':0.85}},BF);
+    map.addLayer({id:'tl-'+id,type:'line',source:T,layout:{'line-join':'round'},paint:{'line-color':['get','dc'],'line-width':['interpolate',['linear'],['zoom'],11,1.2,14,2.6,16,4],'line-dasharray':[2.4,1.3],'line-opacity':['case',['==',['get','open'],0],0.6,1]}},BF);
+    map.addLayer({id:'lc-'+id,type:'line',source:L,paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],11,2.5,15,6]}},BF);
+    map.addLayer({id:'ll-'+id,type:'line',source:L,paint:{'line-color':['get','lc'],'line-width':['interpolate',['linear'],['zoom'],11,1.3,15,3]}},BF);
+    map.addLayer({id:'le-'+id,type:'circle',source:E,minzoom:12.5,paint:{'circle-radius':['interpolate',['linear'],['zoom'],12.5,2.5,16,5],'circle-color':'#fff','circle-stroke-color':['get','lc'],'circle-stroke-width':2}},BF);
+    map.addLayer({id:'ti-'+id,type:'symbol',source:T,minzoom:14.6,filter:['==',['get','open'],0],layout:{'symbol-placement':'line-center','icon-image':'closed','icon-size':0.72,'icon-rotation-alignment':'viewport'}},BF);
+    map.addLayer({id:'tn-'+id,type:'symbol',source:T,minzoom:13.4,filter:['!=',['get','name'],'Unnamed run'],
+      layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':FB,'text-size':['interpolate',['linear'],['zoom'],13.4,11,16,14],'symbol-spacing':260,'text-max-angle':32,'text-padding':4},
+      paint:{'text-color':['get','dc'],'text-halo-color':'#ffffff','text-halo-width':2,'text-opacity':['case',['==',['get','open'],0],0.7,1]}},BF);
+    // Chairlift names from mid zoom; carpets and tows only up close, so the base area doesn't pile up.
+    for(const [k,surf,mz] of [['ln-',0,12.2],['lns-',1,15]])map.addLayer({id:k+id,type:'symbol',source:L,minzoom:mz,filter:['==',['get','surf'],surf],
+      layout:{'symbol-placement':'line-center','text-field':['get','name'],'text-font':FB,'text-size':['interpolate',['linear'],['zoom'],12,11,16,14],'text-max-angle':40},
+      paint:{'text-color':['get','lt'],'text-halo-color':'#ffffff','text-halo-width':2}},BF);
     hoverLayers(['tl-'+id,'ll-'+id]);
   }
-  for(const mk of (M.lbl[id]||[]))mk.remove();
-  M.lbl[id]=lf.map(f=>{const g=f.geometry.coordinates,el=document.createElement('div');el.className='liftlbl '+f.properties.state+(f.properties.surf?' surf':'');el.textContent=f.properties.name;return new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(g[g.length-1]).addTo(map);});
-  M.markers=Object.values(M.lbl).flat();M.loaded[id]=true;map.fire('zoom');
+  // When nothing at the resort is open (pre-season, or before today's report), skip the no-entry icons: they'd cover every run.
+  map.setLayoutProperty('ti-'+id,'visibility',anyOpen?'visible':'none');
+  M.loaded[id]=true;
   M.trailFeatures=tf;M.liftFeatures=lf;
 }
 function hoverLayers(ids){
@@ -1297,6 +1354,7 @@ function renderBadges(){
     el.setAttribute('aria-label',r.name+': '+fmt(v)+' inches forecast. Open mountain view');
     el.classList.toggle('cur',!!(M.resort&&M.resort.id===r.id));
   }
+  for(const r of S.RESORTS){const el=M.badges[r.id].getElement();el._w=el.offsetWidth||130;el._h=el.offsetHeight||34;}
   declutter();
 }
 // Hide pins that would overlap a snowier neighbour; the survivor shows "+N" and zooms in when tapped.
@@ -1304,7 +1362,7 @@ function declutter(){
   if(!M.map)return;const t=S.totals();
   const items=S.RESORTS.filter(r=>M.badges[r.id]).sort((a,b)=>(M.resort&&a.id===M.resort.id?-1:0)||(M.resort&&b.id===M.resort.id?1:0)||((t[b.id]&&t[b.id].blend)||0)-((t[a.id]&&t[a.id].blend)||0));
   const kept=[];
-  for(const r of items){const el=M.badges[r.id].getElement(),p=M.map.project([r.lon,r.lat]),w=el.offsetWidth||130,h=el.offsetHeight||34;
+  for(const r of items){const el=M.badges[r.id].getElement(),p=M.map.project([r.lon,r.lat]),w=el._w||130,h=el._h||34;
     const b={x0:p.x-w/2-3,x1:p.x+w/2+3,y0:p.y-h-3,y1:p.y+3};
     const hit=kept.find(k=>!(b.x1<k.b.x0||b.x0>k.b.x1||b.y1<k.b.y0||b.y0>k.b.y1));
     if(hit){hit.n++;el.style.visibility='hidden';}else{kept.push({el,b,n:0});el.style.visibility='';}}
@@ -1342,8 +1400,8 @@ async function show(id,refreshFc){
     const [dem]=await Promise.all([loadDEM(osm.bb),fcP.catch(e=>{M.fcErr=e.message||String(e);})]);if(tk!==M.token)return;
     M.dem=dem;
     msg('');draw();renderBadges();M.map.fire('zoom');
-    const b=osm.bb,br=bearingUphill(),cam=map.cameraForBounds([[b[0],b[1]],[b[2],b[3]]],{padding:20,bearing:br})||{};
-    map.easeTo({center:cam.center,zoom:(cam.zoom||13)+(M.pitch?1.15:0.25),bearing:br,pitch:M.pitch?62:0,duration:1400});
+    const b=osm.bb,lu=liftUphill(osm),br=lu==null?bearingUphill():lu,cam=map.cameraForBounds([[b[0],b[1]],[b[2],b[3]]],{padding:20,bearing:br})||{};
+    map.easeTo({center:cam.center,zoom:(cam.zoom||13)+(M.pitch?0.9:0.25),bearing:br,pitch:M.pitch?58:0,duration:1400});
   }catch(e){if(tk===M.token)msg('Couldn’t load the mountain: '+(e.message||e));}
 }
 function draw(){
@@ -1390,7 +1448,7 @@ $('mAll').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(
 $('mBack').addEventListener('click',overview);
 $('mWin').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.win=b.dataset.w;}});
 $('mMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.mode);});
-$('m3d').addEventListener('click',()=>{M.pitch=!M.pitch;$('m3d').textContent=M.pitch?'Flat view':'3D view';if(M.map)M.map.easeTo({pitch:M.pitch?62:0,duration:800});});
+$('m3d').addEventListener('click',()=>{M.pitch=!M.pitch;$('m3d').textContent=M.pitch?'Flat view':'3D view';if(M.map)M.map.easeTo({pitch:M.pitch?58:0,duration:800});});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mtn]');if(!b)return;e.stopPropagation();M.want=b.dataset.mtn;tab('mountain');},true);
 document.addEventListener('snow:render',()=>{if($('tab-mountain').hidden)return;renderBadges();renderAll();if(M.resort)draw();for(const b of $('mWin').children)b.setAttribute('aria-pressed',b.dataset.w===S.win);});
 $('refresh').addEventListener('click',()=>{if(!$('tab-mountain').hidden&&M.resort)show(M.resort.id,true);});
