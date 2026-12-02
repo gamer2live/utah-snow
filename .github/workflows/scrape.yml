@@ -21,7 +21,7 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,20 +43,15 @@ jobs:
       - name: Read lift and run status from each resort
         if: steps.gate.outputs.skip != 'true'
         run: node scrape.mjs
+      # Status is saved first, so a slow map build can never cost the day's lift check.
+      - name: Commit status
+        if: steps.gate.outputs.skip != 'true'
+        run: bash .github/commit.sh "Update resort status"
       - name: Rebuild resort maps (weekly)
         if: steps.gate.outputs.skip != 'true'
+        timeout-minutes: 35
         run: node maps.mjs ${{ github.event.inputs.maps != 'true' && '--weekly' || '' }}
         continue-on-error: true
-      - name: Commit new data
-        if: steps.gate.outputs.skip != 'true'
-        run: |
-          git config user.name "snow-bot"
-          git config user.email "snow-bot@users.noreply.github.com"
-          git add docs/data
-          if git diff --cached --quiet; then
-            echo "No changes"
-          else
-            git commit -m "Update resort status $(date -u +%Y-%m-%dT%H:%MZ)"
-            git pull --rebase --autostash
-            git push
-          fi
+      - name: Commit maps
+        if: always() && steps.gate.outputs.skip != 'true'
+        run: node maps.mjs --index && bash .github/commit.sh "Update resort maps"
