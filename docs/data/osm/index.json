@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T04:27:05.086Z",
+ "generated": "2026-12-02T04:29:17.525Z",
  "resorts": {
   "alta": {
    "built": "2026-12-02T04:04:28.812Z",
@@ -405,31 +405,18 @@
    "runs": 42,
    "lifts": 6,
    "coverage": {
-    "listed": 19,
-    "onMap": 19,
-    "missing": [],
+    "listed": 41,
+    "onMap": 38,
+    "missing": [
+     "Berserker",
+     "Gayle's Glades",
+     "Black Max"
+    ],
     "liftsListed": 4,
     "liftsMissing": [],
     "notListed": [
      "Terrain Park",
-     "Lolly Lolly Lolly",
-     "Show me",
-     "Valkyrie",
-     "2020",
-     "Bifrost",
-     "TBS",
-     "Pine Creek",
-     "Viking Highway",
-     "Wasatch",
-     "Hiccup",
-     "It'sa Start",
-     "Righty Tighty",
-     "Left Loosey",
-     "NIMBY",
-     "Flying Squirrel",
-     "Upper O Shoot",
-     "Lower O Shoot",
-     "My Backyard"
+     "Left Loosey"
     ]
    }
   },
