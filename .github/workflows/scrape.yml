@@ -2,8 +2,14 @@ name: Scrape Utah resort status
 
 on:
   schedule:
-    - cron: '*/15 * * * *'   # every 15 minutes (GitHub may run it a few minutes late)
-  workflow_dispatch:          # lets you run it by hand from the Actions tab
+    - cron: '0 16 * * *'    # 9:00 AM Mountain Standard Time, when the resorts open (GitHub may start it a few minutes late)
+    - cron: '40 16 * * *'   # backup run in case the first one is skipped or a resort posts late
+  workflow_dispatch:         # lets you run it by hand from the Actions tab
+    inputs:
+      maps:
+        description: 'Rebuild every resort map now (otherwise only maps 6+ days old are rebuilt)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -15,15 +21,34 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Scrape Ski Utah and resort feeds
+      # The 9:40 run is only a backup: it stops here if the 9:00 run already got today's status.
+      - name: Skip backup run if today's check is done
+        id: gate
+        run: |
+          if [ "${{ github.event.schedule }}" = "40 16 * * *" ] && node -e "const s=require('./docs/data/status.json');process.exit(Date.now()-Date.parse(s.generated)<3*3600e3?0:1)"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Today's 9 AM check already ran."
+          fi
+      # Solitude and Deer Valley draw their lift lists in the browser, so they are read with a headless Chrome.
+      - name: Install headless Chrome
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Read lift and run status from each resort
+        if: steps.gate.outputs.skip != 'true'
         run: node scrape.mjs
+      - name: Rebuild resort maps (weekly)
+        if: steps.gate.outputs.skip != 'true'
+        run: node maps.mjs ${{ github.event.inputs.maps != 'true' && '--weekly' || '' }}
+        continue-on-error: true
       - name: Commit new data
+        if: steps.gate.outputs.skip != 'true'
         run: |
           git config user.name "snow-bot"
           git config user.email "snow-bot@users.noreply.github.com"
