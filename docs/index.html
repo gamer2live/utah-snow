@@ -1031,7 +1031,7 @@ function statusFor(r){
   const all=S.status&&S.status(),d=all&&all.resorts&&all.resorts[r.id];if(!d)return null;
   const det=d.detail,out={lifts:new Map(),trails:new Map(),alias:new Map(),at:null,su:d.skiutah||null,source:det&&det.source,has:!!det,list:[],liftList:[]};
   const al=(M.idx&&M.idx.aliases&&M.idx.aliases[r.id])||{};
-  for(const [rn,on] of Object.entries(Object.assign({},al.trails,al.lifts)))if(on)out.alias.set(norm(on),norm(rn));
+  out.aliasR=new Map();for(const [rn,on] of Object.entries(Object.assign({},al.trails,al.lifts)))if(on){out.alias.set(norm(on),norm(rn));out.aliasR.set(norm(rn),on);}
   if(det){out.at=Date.parse(det.fetched)||null;out.list=det.trails||[];out.liftList=det.lifts||[];
     for(const l of det.lifts||[])out.lifts.set(norm(l.name),{name:l.name,status:l.status,wait:l.wait,hours:l.hours,area:l.area||null});
     for(const t of det.trails||[]){const k=norm(t.name);if(k&&!out.trails.has(k))out.trails.set(k,{name:t.name,key:k,open:t.status==='open',status:t.status,groomed:!!t.groomed,difficulty:t.difficulty||null,area:t.area||null});}}
@@ -1040,10 +1040,13 @@ function statusFor(r){
 }
 function editDist(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[b.length];}
 // Match a map name to the resort's list: exact, then one containing the other, then a near spelling (OpenStreetMap has typos).
-const findStatus=(map,name,alias)=>{if(!map||!name)return null;const n=norm(name);if(!n)return null;if(alias&&alias.has(n)&&map.has(alias.get(n)))return map.get(alias.get(n));if(map.has(n))return map.get(n);
-  for(const [k,v] of map)if(k.length>3&&(k.includes(n)||n.includes(k)))return v;
-  if(n.length>=6){let best=null,bd=9;for(const [k,v] of map){const d=editDist(n,k);if(d<bd){bd=d;best=v;}}if(bd<=(n.length>=9?2:1))return best;}
-  return null;};
+// The key in `keys` that a name refers to: exact, then one name inside the other (preferring a shared start and the
+// closest length, so "Rumble" doesn't land on "Grumble Upper"), then a near spelling. Same rule as maps.mjs.
+function findKey(keys,name){const n=norm(name);if(!n)return null;if(keys.has(n))return n;let best=null,bs=1e9;
+  for(const k of keys)if(k.length>3&&(k.includes(n)||n.includes(k))){const sc=(k.startsWith(n)||n.startsWith(k)?0:100)+Math.abs(k.length-n.length);if(sc<bs){bs=sc;best=k;}}
+  if(best)return best;if(n.length>=6){let bd=9;for(const k of keys){const d=editDist(n,k);if(d<bd){bd=d;best=k;}}if(bd<=(n.length>=9?2:1))return best;}return null;}
+const findStatus=(map,name,alias)=>{if(!map||!name)return null;const n=norm(name);if(!n)return null;if(alias&&alias.has(n)&&map.has(alias.get(n)))return map.get(alias.get(n));
+  const k=findKey(new Set(map.keys()),name);return k?map.get(k):null;};
 
 // ---------- Snow on the mountain ----------
 function summarize(fc){
@@ -1135,9 +1138,16 @@ function setLayers(sm,ver){
   map.addSource('snow',{type:'raster',tiles:['snowov://{z}/{x}/{y}?v='+ver],tileSize:256,minzoom:8,maxzoom:16,bounds:[c[0][0],c[2][1],c[1][0],c[0][1]]});
   map.addLayer({id:'snow-l',type:'raster',source:'snow',paint:{'raster-opacity':M.mode==='snow'?0.62:0,'raster-fade-duration':0}},map.getLayer('above-snow')?'above-snow':undefined);
   // Names, colours and open/closed come from the resort's own list when a map line matches it; the line itself from OpenStreetMap.
+  // Each resort run finds its map line the way the match report does (resort name -> map name), so "Rumble Upper" and
+  // "Rumble Lower" both land on the one "Rumble" line; lines no resort run claimed fall back to map name -> resort name.
   M.runIdx=new Map();M.liftOnMap=new Map();
-  const tf=o.trails.map((t,i)=>{const ts=trailSnow(sm,t),so=st?findStatus(st.trails,t.name,st.alias):null,ss=st&&st.fresh?so:null,d=so&&DIFF[so.difficulty]?so.difficulty:t.d,dc=(DIFF[d]||['#7a8694','Unrated'])[0],cc=colorFor(ts?ts.snow:0);
-    if(so){const k=norm(so.name);if(!M.runIdx.has(k))M.runIdx.set(k,[]);M.runIdx.get(k).push(i);}
+  const claims=new Map();
+  if(st&&st.has){const keys=new Set(o.trails.map(t=>norm(t.name)).filter(Boolean));
+    for(const [k,v] of st.trails){const ok=findKey(keys,(st.aliasR&&st.aliasR.get(k))||v.name);if(ok){if(!claims.has(ok))claims.set(ok,[]);claims.get(ok).push(v);}}}
+  const pick=t=>{const c=claims.get(norm(t.name));if(c&&c.length){const best=c.find(v=>v.open)||c[0];return c.length===1?best:{...best,name:t.name||best.name,all:c,open:c.some(v=>v.open),groomed:c.some(v=>v.open&&v.groomed)};}
+    return st?findStatus(st.trails,t.name,st.alias):null;};
+  const tf=o.trails.map((t,i)=>{const ts=trailSnow(sm,t),so=pick(t),ss=st&&st.fresh?so:null,d=so&&DIFF[so.difficulty]?so.difficulty:t.d,dc=(DIFF[d]||['#7a8694','Unrated'])[0],cc=colorFor(ts?ts.snow:0);
+    if(so)for(const v of so.all||[so]){const k=norm(v.name);if(!M.runIdx.has(k))M.runIdx.set(k,[]);M.runIdx.get(k).push(i);}
     return {type:'Feature',id:i,geometry:{type:'LineString',coordinates:t.g},properties:{name:so?so.name:(t.name||'Unnamed run'),d,dc,sc:cc?hex(cc):'#9aa7b5',snow:ts?ts.snow:0,wind:ts?ts.wind:1,open:ss?(ss.open?1:0):-1,groomed:ss&&ss.groomed?1:0,listed:st&&st.has?(so?1:0):-1}};});
   const SURF=['magic_carpet','platter','drag_lift','t-bar','j-bar','rope_tow','mixed_lift'];
   const lf=o.lifts.map(l=>{const ss=findStatus(st&&st.lifts,l.name,st&&st.alias);const s=ss?ss.status.toLowerCase():'';
