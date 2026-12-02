@@ -24,7 +24,8 @@ async function get(url, type = 'text') {
   } finally { clearTimeout(t); }
 }
 const num = s => { const m = String(s ?? '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
-const decode = s => String(s).replace(/&rdquo;|&ldquo;|&rsquo;|&lsquo;|&deg;|&quot;/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim();
+const decode = s => String(s).replace(/&rdquo;|&ldquo;|&rsquo;|&lsquo;|&deg;|&quot;/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'")
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).trim();
 
 // ---------- Ski Utah (all resorts) ----------
 export function parseSkiUtah(html) {
@@ -305,6 +306,8 @@ const SOURCE = { pcm: 'parkcitymountain.com', brighton: 'brightonresort.com', sn
   cherry: 'skicpr.com', eagle: 'eaglepointresort.com', solitude: 'solitudemountain.com', deervalley: 'deervalley.com' };
 // A run can't be open if nothing is turning: some resorts leave last season's run status up until they open.
 function sanity(d) {
+  // Cross-country and snowshoe trails aren't on the downhill map.
+  d.trails = (d.trails || []).filter(t => !/\bnordic\b|cross.?country|snowshoe/i.test(`${t.area || ''} ${t.name}`));
   if (d.lifts && d.lifts.length && !d.lifts.some(l => ['open', 'hold', 'scheduled'].includes(l.status)))
     for (const t of d.trails || []) if (t.status === 'open') { t.status = 'closed'; t.listed = 'open'; }
   return d;
