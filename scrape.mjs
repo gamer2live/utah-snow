@@ -280,7 +280,9 @@ async function rendered(url, waitFor, fn) {
   } finally { await ctx.close(); }
 }
 async function mtnfeed(url) {
-  const r = await rendered(url, 'li[class*="TrailWidget_trail"]', extractMtnfeed);
+  let r;
+  try { r = await rendered(url, 'li[class*="TrailWidget_trail"]', extractMtnfeed); }
+  catch (e) { await new Promise(res => setTimeout(res, 8000)); r = await rendered(url, 'li[class*="TrailWidget_trail"]', extractMtnfeed); } // one retry: these sites sometimes drop the first connection
   if (!r.lifts.length) throw new Error('no lifts on page');
   return { updated: null, lifts: r.lifts.map(l => ({ ...l, status: st(l.status), wait: null })), trails: r.trails.filter(t => t.name).map(t => ({ ...t, status: st(t.status) })) };
 }
@@ -307,7 +309,8 @@ const SOURCE = { pcm: 'parkcitymountain.com', brighton: 'brightonresort.com', sn
 // A run can't be open if nothing is turning: some resorts leave last season's run status up until they open.
 function sanity(d) {
   // Cross-country and snowshoe trails aren't on the downhill map.
-  d.trails = (d.trails || []).filter(t => !/\bnordic\b|cross.?country|snowshoe/i.test(`${t.area || ''} ${t.name}`));
+  // (Match the area name exactly: Nordic Valley's own lifts and runs carry "Nordic" in their names.)
+  d.trails = (d.trails || []).filter(t => !/^nordic(\s+(center|trails?|area))?$/i.test(t.area || '') && !/nordic ski|ski track|cross.?country|snowshoe/i.test(t.name));
   if (d.lifts && d.lifts.length && !d.lifts.some(l => ['open', 'hold', 'scheduled'].includes(l.status)))
     for (const t of d.trails || []) if (t.status === 'open') { t.status = 'closed'; t.listed = 'open'; }
   return d;
