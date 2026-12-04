@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T17:46:58.485Z",
+ "generated": "2026-12-04T22:58:13.093Z",
  "resorts": {
   "alta": {
    "built": "2026-12-02T18:58:38.134Z",
@@ -303,14 +303,14 @@
     "listed": 150,
     "onMap": 130,
     "missing": [
-     "Bootleg",
      "BTF",
+     "Bootleg",
      "Double Negative",
      "Friend Zone",
      "Hooch",
      "Moonshine Bowl",
-     "Once in a Lifetime",
      "OOF",
+     "Once in a Lifetime",
      "Pure Beauty",
      "Sunset Bowl",
      "The Funnel",
