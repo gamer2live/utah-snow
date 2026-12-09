@@ -1,16 +1,17 @@
 {
- "generated": "2026-12-08T04:47:11.849Z",
+ "generated": "2026-12-09T01:47:29.088Z",
  "resorts": {
   "alta": {
-   "built": "2026-12-02T18:58:38.134Z",
-   "runs": 127,
+   "built": "2026-12-09T01:39:10.724Z",
+   "runs": 131,
    "lifts": 11,
    "handDrawn": 0,
    "coverage": {
     "listed": 116,
-    "onMap": 100,
+    "onMap": 99,
     "missing": [
      "Summer Road",
+     "Aviary",
      "East Castle",
      "Castle Apron",
      "Devil's Castle",
@@ -33,6 +34,7 @@
      "Cecret Cutoff",
      "Waldron's Way",
      "Keyhole Gulch",
+     "White Squaw Areae",
      "Snowshoe Hill",
      "Main Chute",
      "Sugarloaf Connector",
@@ -43,17 +45,18 @@
    }
   },
   "snowbird": {
-   "built": "2026-12-02T18:58:57.396Z",
-   "runs": 242,
+   "built": "2026-12-09T01:39:27.118Z",
+   "runs": 241,
    "lifts": 14,
    "handDrawn": 0,
    "coverage": {
     "listed": 150,
-    "onMap": 142,
+    "onMap": 141,
     "missing": [
      "Condo Bypass",
      "Fluffy Bunny",
      "Gad Gully",
+     "High Baldy Traverse",
      "Lower Tiger Tail",
      "Mozzarella Bowl",
      "Old Hollywood",
@@ -101,7 +104,7 @@
    }
   },
   "brighton": {
-   "built": "2026-12-02T18:59:22.122Z",
+   "built": "2026-12-09T01:39:45.396Z",
    "runs": 93,
    "lifts": 8,
    "handDrawn": 4,
@@ -141,7 +144,7 @@
    }
   },
   "solitude": {
-   "built": "2026-12-02T18:59:45.181Z",
+   "built": "2026-12-09T01:40:12.486Z",
    "runs": 89,
    "lifts": 9,
    "handDrawn": 0,
@@ -166,9 +169,9 @@
    }
   },
   "pcm": {
-   "built": "2026-12-02T19:02:06.496Z",
+   "built": "2026-12-09T01:40:34.361Z",
    "runs": 483,
-   "lifts": 41,
+   "lifts": 42,
    "handDrawn": 0,
    "coverage": {
     "listed": 349,
@@ -194,7 +197,6 @@
     "liftsListed": 44,
     "liftsMissing": [
      "Silver Lining",
-     "Skyway Gondola",
      "Sweet Pea",
      "Mine Cart",
      "Mule Train",
@@ -212,7 +214,7 @@
    }
   },
   "deervalley": {
-   "built": "2026-12-02T19:04:27.500Z",
+   "built": "2026-12-09T01:41:36.580Z",
    "runs": 380,
    "lifts": 34,
    "handDrawn": 0,
@@ -251,7 +253,7 @@
    }
   },
   "snowbasin": {
-   "built": "2026-12-02T19:05:05.339Z",
+   "built": "2026-12-09T01:41:54.788Z",
    "runs": 182,
    "lifts": 13,
    "handDrawn": 0,
@@ -295,7 +297,7 @@
    }
   },
   "powmow": {
-   "built": "2026-12-02T19:07:45.030Z",
+   "built": "2026-12-09T01:42:36.019Z",
    "runs": 219,
    "lifts": 15,
    "handDrawn": 0,
@@ -403,7 +405,7 @@
    }
   },
   "nordic": {
-   "built": "2026-12-02T19:10:17.881Z",
+   "built": "2026-12-09T01:43:35.175Z",
    "runs": 42,
    "lifts": 6,
    "handDrawn": 0,
@@ -424,7 +426,7 @@
    }
   },
   "beaver": {
-   "built": "2026-12-02T19:12:30.717Z",
+   "built": "2026-12-09T01:44:22.028Z",
    "runs": 61,
    "lifts": 6,
    "handDrawn": 0,
@@ -452,7 +454,7 @@
    }
   },
   "cherry": {
-   "built": "2026-12-02T19:14:50.441Z",
+   "built": "2026-12-09T01:45:11.778Z",
    "runs": 51,
    "lifts": 4,
    "handDrawn": 0,
@@ -499,7 +501,7 @@
    }
   },
   "sundance": {
-   "built": "2026-12-02T19:15:16.588Z",
+   "built": "2026-12-09T01:45:58.817Z",
    "runs": 95,
    "lifts": 10,
    "handDrawn": 0,
@@ -528,7 +530,7 @@
    }
   },
   "brianhead": {
-   "built": "2026-12-02T19:15:37.883Z",
+   "built": "2026-12-09T01:46:30.602Z",
    "runs": 76,
    "lifts": 13,
    "handDrawn": 0,
@@ -551,7 +553,7 @@
    }
   },
   "eagle": {
-   "built": "2026-12-02T19:17:52.020Z",
+   "built": "2026-12-09T01:47:25.960Z",
    "runs": 44,
    "lifts": 6,
    "handDrawn": 0,
