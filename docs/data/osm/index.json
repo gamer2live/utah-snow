@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T07:41:55.639Z",
+ "generated": "2026-12-16T22:58:10.335Z",
  "resorts": {
   "alta": {
    "built": "2026-12-15T12:28:57.364Z",
@@ -169,7 +169,7 @@
    }
   },
   "pcm": {
-   "built": "2026-12-09T01:40:34.361Z",
+   "built": "2026-12-16T22:58:07.232Z",
    "runs": 483,
    "lifts": 42,
    "handDrawn": 0,
@@ -316,10 +316,8 @@
      "Hey Maybe Not",
      "Short Fuse"
     ],
-    "liftsListed": 8,
-    "liftsMissing": [
-     "Sun Tunnel"
-    ],
+    "liftsListed": 7,
+    "liftsMissing": [],
     "notListed": [
      "Powder Country Boundary",
      "Serenity",
