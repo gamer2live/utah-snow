@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-19T19:29:46.240Z",
+ "generated": "2026-12-20T19:46:11.706Z",
  "resorts": {
   "alta": {
    "built": "2026-12-15T12:28:57.364Z",
@@ -260,8 +260,8 @@
     "listed": 121,
     "onMap": 118,
     "missing": [
-     "Lower Pyramid",
      "Mt. Ogden Bowl",
+     "Lower Pyramid",
      "Powder Puff"
     ],
     "liftsListed": 13,
