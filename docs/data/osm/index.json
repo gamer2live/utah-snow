@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T21:13:59.983Z",
+ "generated": "2026-12-23T21:02:04.953Z",
  "resorts": {
   "alta": {
    "built": "2026-12-21T22:51:15.438Z",
@@ -175,7 +175,7 @@
    }
   },
   "pcm": {
-   "built": "2026-12-16T22:58:07.232Z",
+   "built": "2026-12-23T21:02:01.784Z",
    "runs": 483,
    "lifts": 42,
    "handDrawn": 0,
@@ -200,7 +200,7 @@
      "Mini Pipe",
      "Middle Crowning Glory"
     ],
-    "liftsListed": 43,
+    "liftsListed": 42,
     "liftsMissing": [
      "Silver Lining",
      "Sweet Pea",
