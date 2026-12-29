@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-27T20:19:38.260Z",
+ "generated": "2026-12-29T00:27:42.907Z",
  "resorts": {
   "alta": {
-   "built": "2026-12-21T22:51:15.438Z",
-   "runs": 126,
+   "built": "2026-12-29T00:25:45.285Z",
+   "runs": 138,
    "lifts": 11,
    "handDrawn": 0,
    "coverage": {
@@ -17,7 +17,6 @@
      "Devil's Castle",
      "Supreme Access",
      "Glory Hole",
-     "Yellow Trail",
      "East Greeley",
      "Baldy Chutes",
      "High Greeley",
@@ -26,6 +25,7 @@
      "Christmas Tree",
      "West Rustler",
      "Fred's Slot",
+     "Shoulder Traverse",
      "Baldy Shoulder"
     ],
     "liftsListed": 5,
@@ -41,35 +41,39 @@
      "Little Chute",
      "Thirds",
      "Catherine's Area Traverse",
+     "High Notch Chute",
+     "High Notch Traverse",
+     "Sneaky Pete",
+     "Scratchy",
+     "Itchy",
+     "Low Notch Chute",
+     "Tree Chute",
+     "Radiation Chute 1",
+     "Radiation Chute 2",
+     "Radiation Chute 3",
+     "Left Ventricle",
+     "Aorta",
      "Condo & Bypas Road Parking Access Ski Run"
     ]
    }
   },
   "snowbird": {
-   "built": "2026-12-21T22:51:30.535Z",
-   "runs": 228,
+   "built": "2026-12-29T00:25:53.103Z",
+   "runs": 242,
    "lifts": 14,
    "handDrawn": 0,
    "coverage": {
     "listed": 150,
-    "onMap": 134,
+    "onMap": 142,
     "missing": [
-     "Bass Benches",
-     "Bookends Traverse",
-     "Come From Behind Gully",
      "Condo Bypass",
      "Fluffy Bunny",
-     "Fossil Chutes",
      "Gad Gully",
-     "Jack Dog",
-     "Limber Pines",
      "Lower Tiger Tail",
      "Mozzarella Bowl",
      "Old Hollywood",
      "Old Same Place",
-     "Path to Paradise",
-     "Route 2 Cliffs",
-     "Tail Feathers"
+     "Route 2 Cliffs"
     ],
     "liftsListed": 14,
     "liftsMissing": [],
@@ -82,13 +86,12 @@
      "Peruvian Gulch Trail",
      "Big Mountain Trail",
      "Figure 8 Bowl",
-     "High Saddle Traverse",
+     "High Saddle",
      "The Fin",
      "Low Saddle",
      "Condo & Bypass Rd. Parking Access",
      "High Ridge 3",
      "Round the World Traverse",
-     "Think Young",
      "Regulator Gully",
      "Figure 8 Gully",
      "Peruvian Gulch Road",
@@ -104,13 +107,16 @@
      "Cliff Access",
      "Pipeline Couloir",
      "Suicide Chute",
+     "Niagra",
+     "Gheen Gully",
+     "The Back Door",
      "Condo & Bypas Road Parking Access Ski Run",
      "Dick Bass"
     ]
    }
   },
   "brighton": {
-   "built": "2026-12-21T22:52:02.868Z",
+   "built": "2026-12-29T00:26:00.714Z",
    "runs": 93,
    "lifts": 8,
    "handDrawn": 4,
@@ -150,7 +156,7 @@
    }
   },
   "solitude": {
-   "built": "2026-12-21T22:52:11.517Z",
+   "built": "2026-12-29T00:26:08.412Z",
    "runs": 89,
    "lifts": 9,
    "handDrawn": 0,
@@ -200,9 +206,8 @@
      "Mini Pipe",
      "Middle Crowning Glory"
     ],
-    "liftsListed": 42,
+    "liftsListed": 41,
     "liftsMissing": [
-     "Silver Lining",
      "Sweet Pea",
      "Mine Cart",
      "Mule Train"
@@ -219,36 +224,28 @@
    }
   },
   "deervalley": {
-   "built": "2026-12-21T22:53:36.578Z",
-   "runs": 369,
-   "lifts": 33,
+   "built": "2026-12-29T00:26:16.260Z",
+   "runs": 380,
+   "lifts": 34,
    "handDrawn": 0,
    "coverage": {
     "listed": 234,
-    "onMap": 219,
+    "onMap": 227,
     "missing": [
-     "Kebob",
      "Ottobahn",
      "Short Line",
      "DT's Trees",
      "Four Ply",
      "Gumby Glade",
      "Pirate King",
-     "Deertrail",
-     "Conflict",
-     "Eclipse",
-     "Euclid",
-     "Hill Yeah (Lower)",
-     "Hill Yeah (Upper)",
-     "Olympia",
-     "Roaring Lion"
+     "Deertrail"
     ],
     "liftsListed": 33,
     "liftsMissing": [
-     "East Village Gondola Mid Station",
-     "Hail Peak Express"
+     "East Village Gondola Mid Station"
     ],
     "notListed": [
+     "Daly Runout",
      "Keetly",
      "Race Course",
      "Lower Lily",
@@ -261,7 +258,6 @@
      "Town Hall Loop",
      "Lost Fawn",
      "T&G",
-     "Kabob",
      "Viola",
      "Silver Age",
      "American Flag"
@@ -269,18 +265,17 @@
    }
   },
   "snowbasin": {
-   "built": "2026-12-21T22:55:13.861Z",
-   "runs": 180,
+   "built": "2026-12-29T00:26:26.891Z",
+   "runs": 182,
    "lifts": 13,
    "handDrawn": 0,
    "coverage": {
     "listed": 121,
-    "onMap": 117,
+    "onMap": 118,
     "missing": [
      "Lower Pyramid",
      "Mt. Ogden Bowl",
-     "Powder Puff",
-     "Upper 119"
+     "Powder Puff"
     ],
     "liftsListed": 13,
     "liftsMissing": [
@@ -299,46 +294,33 @@
      "Arrowhead",
      "Blackbird",
      "Mt. Ogden Chute",
-     "Race Start Chutes",
+     "Race Start Chute 1",
      "Porky Nose",
      "Taxman",
      "Kiko",
      "Let It Be",
      "Flamingo",
-     "Catastrophe Rocks!"
+     "Catastrophe Rocks!",
+     "Race Start Chute 2",
+     "Race Start Chute 3",
+     "Sister's Ridge",
+     "Monkey Tree"
     ]
    }
   },
   "powmow": {
-   "built": "2026-12-21T22:56:06.818Z",
-   "runs": 205,
-   "lifts": 12,
+   "built": "2026-12-29T00:26:34.619Z",
+   "runs": 225,
+   "lifts": 15,
    "handDrawn": 0,
    "coverage": {
     "listed": 150,
-    "onMap": 122,
+    "onMap": 139,
     "missing": [
-     "BTF",
-     "Bill's Bowl",
      "Bootleg",
-     "Double Negative",
-     "Duracell",
-     "Energizer",
-     "Friend Zone",
      "Hooch",
-     "Julie's Gyration",
      "Moonshine Bowl",
-     "OOF",
-     "Once in a Lifetime",
-     "Pure Beauty",
-     "Sunset Bowl",
-     "The Apron",
-     "The Funnel",
      "Wolf Canyon",
-     "Big Shot",
-     "Grinder",
-     "Hollow Shot",
-     "Little Shot",
      "Hidden Lake",
      "Hidden Lake Terrain Park",
      "Shug's",
@@ -349,7 +331,6 @@
     ],
     "liftsListed": 8,
     "liftsMissing": [
-     "DMI",
      "Sun Tunnel"
     ],
     "notListed": [
@@ -424,7 +405,7 @@
    }
   },
   "nordic": {
-   "built": "2026-12-21T22:57:08.963Z",
+   "built": "2026-12-29T00:26:42.239Z",
    "runs": 42,
    "lifts": 6,
    "handDrawn": 0,
@@ -445,7 +426,7 @@
    }
   },
   "beaver": {
-   "built": "2026-12-21T22:57:54.874Z",
+   "built": "2026-12-29T00:26:54.160Z",
    "runs": 61,
    "lifts": 6,
    "handDrawn": 0,
@@ -473,7 +454,7 @@
    }
   },
   "cherry": {
-   "built": "2026-12-21T22:58:32.135Z",
+   "built": "2026-12-29T00:27:01.896Z",
    "runs": 51,
    "lifts": 4,
    "handDrawn": 0,
@@ -520,7 +501,7 @@
    }
   },
   "sundance": {
-   "built": "2026-12-21T22:59:13.435Z",
+   "built": "2026-12-29T00:27:09.498Z",
    "runs": 95,
    "lifts": 10,
    "handDrawn": 0,
@@ -549,7 +530,7 @@
    }
   },
   "brianhead": {
-   "built": "2026-12-21T22:59:30.121Z",
+   "built": "2026-12-29T00:27:29.870Z",
    "runs": 76,
    "lifts": 13,
    "handDrawn": 0,
@@ -572,7 +553,7 @@
    }
   },
   "eagle": {
-   "built": "2026-12-21T22:59:45.261Z",
+   "built": "2026-12-29T00:27:39.748Z",
    "runs": 44,
    "lifts": 6,
    "handDrawn": 0,
